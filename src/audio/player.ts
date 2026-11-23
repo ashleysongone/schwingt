@@ -130,6 +130,37 @@ export class Player {
     this.onChange?.();
   }
 
+  /** 等待模式用：没在播放时把位置挪过去，不打断正在响的声音。正在播放时等同于 seek */
+  moveTo(beat: number): void {
+    const tl = this.timeline;
+    if (!tl) return;
+    if (this.playing) {
+      this.seek(beat);
+      return;
+    }
+    this.pos = Math.min(Math.max(0, beat), tl.total);
+    this.onChange?.();
+  }
+
+  /**
+   * 等待模式用：我弹对一步之后，电脑那只手把 [from, to) 这一段里它的音按速度弹出来。
+   * 不动播放位置，也不打断正在响的声音。
+   */
+  accompany(from: number, to: number): void {
+    const tl = this.timeline;
+    if (!tl || this.playing) return;
+    void this.piano.resume();
+    const t0 = this.piano.ctx.currentTime + 0.02;
+    const s0 = tl.secAt(from);
+    for (let i = tl.firstNoteAt(from); i < tl.notes.length; i++) {
+      const n = tl.notes[i];
+      if (n.start >= to - EPS) break;
+      if (n.note.grace || this.muted.has(n.note.track)) continue;
+      const dur = (tl.secAt(n.soundEnd) - tl.secAt(n.start)) / this.factor;
+      this.piano.play(n.note.midi, t0 + (tl.secAt(n.start) - s0) / this.factor, Math.min(dur, 4), this.velocity(n.note));
+    }
+  }
+
   /** 试听某个位置起音的那些音，用于逐拍步进 */
   async audition(beat: number): Promise<void> {
     const tl = this.timeline;

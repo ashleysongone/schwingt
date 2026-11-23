@@ -2,6 +2,7 @@ import './style.css';
 import { Piano } from './audio/piano';
 import { Player } from './audio/player';
 import { listScores, loadScoreFile, removeImported, saveImported, LibraryItem, ScoreFile } from './io/library';
+import { describeMidi, decodeMidi, MidiInput } from './io/midiInput';
 import { interpret, OpenedScore } from './io/open';
 import { withLabels } from './model/labels';
 import { addLyrics, lyricLength, lyricSlots, lyricTokens } from './model/lyrics';
@@ -9,6 +10,7 @@ import { unroll } from './model/sequence';
 import { keyName, labelFor, LABEL_MODES, LabelMode } from './model/solfege';
 import { Timeline } from './model/timeline';
 import { Score } from './model/types';
+import { WaitSession, waitSteps } from './model/waitMode';
 import { ActiveKey, Keyboard } from './view/keyboard';
 import { showLabels } from './view/jianpu';
 import { ScoreView } from './view/scoreView';
@@ -142,6 +144,12 @@ const btnLyrics = $('btn-lyrics');
 const lyricsDialog = $<HTMLDialogElement>('lyrics');
 const lyricsText = $<HTMLTextAreaElement>('lyrics-text');
 const lyricsStatus = $('lyrics-status');
+const btnWait = $('btn-wait');
+const btnMidi = $('btn-midi');
+const midiDialog = $<HTMLDialogElement>('midi');
+const midiStatus = $('midi-status');
+const midiStats = $('midi-stats');
+const midiLog = $('midi-log');
 
 // ---------- 状态 ----------
 
@@ -150,7 +158,11 @@ const player = new Player(piano);
 const view = new ScoreView(scoreHost);
 const keyboard = new Keyboard($('keyboard'), (midi) => {
   void piano.resume().then(() => piano.play(midi, piano.ctx.currentTime, 0.7, 0.8));
+  // 点屏幕上的键也算弹了一下，没接琴时可以这样试等待模式
+  noteOn(midi);
+  window.setTimeout(() => noteOff(midi), 160);
 });
+const midiIn = new MidiInput();
 
 let sourceDoc: Document | undefined;
 let score: Score | undefined;
@@ -176,6 +188,7 @@ interface HandUi {
 }
 const handUi = new Map<number, HandUi>();
 const singStatus = h('span', 'sing-status');
+const waitStatus = h('span', 'wait-status');
 
 // ---------- 提示 ----------
 
@@ -242,6 +255,7 @@ function rebuildTimeline(keepMeasure?: number): void {
   timeline = new Timeline(score, region);
   const beat = keepMeasure === undefined ? 0 : (timeline.beatOfMeasure(keepMeasure) ?? 0);
   player.setTimeline(timeline, beat);
+  resetWait();
 }
 
 async function showScore(opened: OpenedScore, id: string, fallbackTitle = ''): Promise<void> {
@@ -261,6 +275,8 @@ async function showScore(opened: OpenedScore, id: string, fallbackTitle = ''): P
   selecting = undefined;
   player.loop = false;
   player.muted.clear();
+  // 换了谱子，哪只手归我要重新选，等待模式先关掉
+  waitOn = false;
   settings.lastScore = id;
   saveSettings();
 
@@ -355,7 +371,7 @@ function buildHands(): void {
 
     handUi.set(t.index, { auto, me, label, sing, syllable });
   }
-  singEl.append(singStatus);
+  singEl.append(waitStatus, singStatus);
   updateHands();
 }
 
@@ -374,6 +390,7 @@ function setMuted(track: number, muted: boolean): void {
   if (muted) player.muted.add(track);
   else player.muted.delete(track);
   updateHands();
+  resetWait();
 }
 
 async function toggleLabels(track: number): Promise<void> {
@@ -419,6 +436,163 @@ async function saveLyricsText(): Promise<void> {
   await withBusy('正在重新排版…', renderScore);
 }
 
+// ---------- 电钢琴、等待模式 ----------
+// 等待模式：光标停在我要弹的音上，按对了才往下走；电脑那只手跟着我弹。
+// “我的手”就是选成“我来弹”的那几只手。只在没有播放的时候起作用。
+
+let waitOn = false;
+let wait: WaitSession | undefined;
+/** 一轮弹完之后的小结，显示到下一次按键为止 */
+let waitSummary = '';
+/** 琴上现在按着的键 -> 标成什么（held、ok、bad） */
+const heldKeys = new Map<number, string>();
+const midiLines: string[] = [];
+let flashTimer: number | undefined;
+
+/** 谱子、选段、哪只手归我变了之后，重新排一遍要弹的步子；错音统计从头算 */
+function resetWait(): void {
+  wait = waitOn && timeline ? new WaitSession(waitSteps(timeline, player.muted)) : undefined;
+  waitSummary = '';
+  refreshWait();
+}
+
+/** 光标被挪走的话重新对齐，然后把“等着按的键”和状态栏更新一遍 */
+function refreshWait(): void {
+  const marks = new Map(heldKeys);
+  if (wait && waitOn && !player.playing) {
+    if (Math.abs(player.beat - wait.from) > 1e-6) wait.seek(player.beat);
+    for (const k of wait.missing) marks.set(k, marks.has(k) ? `${marks.get(k)} due` : 'due');
+  }
+  keyboard.setMarks(marks);
+
+  let text = '';
+  if (wait && waitOn) {
+    const total = wait.steps.length;
+    if (!total) text = '等我弹：这一段里没有要你弹的音';
+    else if (player.playing) text = '等我弹：正在播放，暂停后继续等你';
+    else text = waitSummary || `等我弹：第 ${Math.min(wait.index + 1, total)} / ${total} 步 · 错音 ${wait.wrong} 个`;
+  }
+  if (waitStatus.textContent !== text) waitStatus.textContent = text;
+}
+
+function toggleWait(): void {
+  if (!score || !timeline) return;
+  waitOn = !waitOn;
+  if (waitOn) {
+    if (selecting) toggleSelecting();
+    player.pause();
+    if (!player.muted.size) {
+      // 两只手都交给电脑的话没有可等的：都改成我来弹
+      for (const t of score.tracks) player.muted.add(t.index);
+      updateHands();
+      hint('两只手都由你来弹。只练一只手的话，把另一只手改回“电脑弹”，它会跟着你走', { duration: 6000 });
+    }
+  }
+  resetWait();
+  // 光标直接放到我要弹的第一个音上
+  if (wait?.target) player.moveTo(wait.target.beat);
+  updateToolbar();
+}
+
+function measureNames(list: { measure: number; count: number }[]): string {
+  return list.map((w) => `第 ${measureNumber(w.measure)} 小节 ${w.count} 个`).join('，');
+}
+
+/** 一个键按下去了（琴上的，或者屏幕上点的） */
+function noteOn(midi: number): void {
+  let mark = 'held';
+  if (wait && waitOn && !player.playing && timeline) {
+    refreshWait();
+    const result = wait.press(midi);
+    if (result.kind !== 'idle') waitSummary = '';
+    if (result.kind === 'hit') mark = 'ok';
+    if (result.kind === 'wrong') {
+      mark = 'bad';
+      waitStatus.classList.add('flash');
+      window.clearTimeout(flashTimer);
+      flashTimer = window.setTimeout(() => waitStatus.classList.remove('flash'), 400);
+    }
+    if (result.done) {
+      const next = wait.target;
+      // 电脑那只手把这一步到下一步之间它的音弹出来
+      player.accompany(result.done.beat, next ? next.beat : timeline.total);
+      if (next) {
+        player.moveTo(next.beat);
+      } else {
+        const worst = wait.worst(3);
+        waitSummary = `弹完了：${wait.completed} 步，错音 ${wait.wrong} 个${worst.length ? `，最容易错的是${measureNames(worst)}` : ''}`;
+        const again = player.loop;
+        if (!again) hint(waitSummary, { duration: 9000 });
+        // 回到开头接着等；不循环的话错音从头算，循环练的时候一直累计
+        if (!again) wait.resetStats();
+        wait.seek(0);
+        player.moveTo(wait.target?.beat ?? 0);
+        if (again) waitSummary = '';
+      }
+    }
+  }
+  heldKeys.set(midi, mark);
+  refreshWait();
+  if (midiDialog.open) updateMidiDialog();
+}
+
+function noteOff(midi: number): void {
+  heldKeys.delete(midi);
+  wait?.release(midi);
+  refreshWait();
+}
+
+function onMidiMessage(data: Uint8Array, _device: string): void {
+  midiLines.push(describeMidi(data));
+  if (midiLines.length > 60) midiLines.shift();
+  const e = decodeMidi(data);
+  if (e.kind === 'on') noteOn(e.midi);
+  else if (e.kind === 'off') noteOff(e.midi);
+  if (midiDialog.open) updateMidiDialog();
+}
+
+midiIn.onMessage = onMidiMessage;
+midiIn.onDevices = () => {
+  updateToolbar();
+  if (midiDialog.open) updateMidiDialog();
+};
+
+async function connectMidi(quiet: boolean): Promise<void> {
+  try {
+    await midiIn.connect();
+    if (!quiet) hint(midiIn.devices.length ? `已连接：${midiIn.devices.join('、')}` : '已经允许使用 MIDI 设备，但没找到琴：检查 USB 线和琴的电源');
+  } catch (err) {
+    if (!quiet) hint(`连接不上：${errorText(err)}`, { error: true });
+  }
+  updateToolbar();
+  updateMidiDialog();
+}
+
+function updateMidiDialog(): void {
+  const devices = midiIn.devices;
+  midiStatus.textContent = !midiIn.supported
+    ? '这个浏览器不支持接电钢琴。请用电脑上的 Chrome 或 Edge；iPad 上的浏览器都不行。'
+    : !midiIn.connected
+      ? '还没有连接。'
+      : devices.length
+        ? `已连接：${devices.join('、')}`
+        : '浏览器已经允许使用 MIDI 设备，但没找到琴。检查 USB 线（要能传数据的线）和琴的电源，插好后这里会自动更新。';
+  $('btn-midi-connect').hidden = !midiIn.supported || midiIn.connected;
+  const worst = wait?.worst(8) ?? [];
+  midiStats.textContent = !waitOn
+    ? '打开“等我弹”之后，这里会记下每小节弹错了几个音。'
+    : !wait?.wrong
+      ? `这一轮还没有错音（已经弹对 ${wait?.completed ?? 0} 步）。`
+      : `这一轮弹对 ${wait.completed} 步，错音 ${wait.wrong} 个：${measureNames(worst)}`;
+  midiLog.textContent = midiLines.length ? midiLines.join('\n') : '还没有收到信号。连接后在琴上按一个键试试。';
+  midiLog.scrollTop = midiLog.scrollHeight;
+}
+
+function showMidi(): void {
+  updateMidiDialog();
+  if (!midiDialog.open) midiDialog.showModal();
+}
+
 // ---------- 工具栏 ----------
 
 function updateToolbar(): void {
@@ -426,6 +600,8 @@ function updateToolbar(): void {
   btnCountIn.classList.toggle('on', player.countIn);
   btnLoop.classList.toggle('on', player.loop);
   btnSelect.classList.toggle('on', !!selecting);
+  btnWait.classList.toggle('on', waitOn);
+  btnMidi.classList.toggle('on', midiIn.connected && midiIn.devices.length > 0);
   regionChip.hidden = !region;
   if (region) {
     regionText.textContent =
@@ -635,6 +811,7 @@ async function syncWakeLock(): Promise<void> {
 player.onChange = () => {
   dirty = true;
   void syncWakeLock();
+  refreshWait();
 };
 
 function wire(): void {
@@ -690,6 +867,17 @@ function wire(): void {
     void withBusy('正在重新排版…', renderScore);
   });
 
+  btnWait.addEventListener('click', toggleWait);
+  btnMidi.addEventListener('click', showMidi);
+  $('btn-midi-close').addEventListener('click', () => midiDialog.close());
+  $('btn-midi-connect').addEventListener('click', () => void connectMidi(false));
+  $('btn-midi-reset').addEventListener('click', () => {
+    wait?.resetStats();
+    waitSummary = '';
+    refreshWait();
+    updateMidiDialog();
+  });
+
   btnLyrics.addEventListener('click', showLyrics);
   $('btn-lyrics-close').addEventListener('click', () => lyricsDialog.close());
   $('btn-lyrics-save').addEventListener('click', () => void saveLyricsText());
@@ -709,7 +897,7 @@ function wire(): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (libraryDialog.open || lyricsDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (libraryDialog.open || lyricsDialog.open || midiDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'SELECT' || tag === 'INPUT') {
       if (e.code !== 'Space') return;
@@ -737,6 +925,9 @@ function wire(): void {
         break;
       case 'KeyL':
         btnLoop.click();
+        break;
+      case 'KeyW':
+        btnWait.click();
         break;
       case 'Escape':
         if (selecting) toggleSelecting();
@@ -796,6 +987,11 @@ async function init(): Promise<void> {
       singStatus.textContent = piano.loaded ? '' : '钢琴音色没加载成功，暂时用合成音';
     });
 
+  // 以前允许过用 MIDI 设备的话，直接连上，不用每次点
+  void midiIn.allowedBefore().then((yes) => {
+    if (yes) void connectMidi(true);
+  });
+
   const items = await refreshLibrary();
   const start = items.find((i) => i.id === settings.lastScore) ?? items[0];
   if (start) await openScore(start.id, start.title, start.composer);
@@ -822,6 +1018,11 @@ Object.assign(window, {
     get orderMismatch() {
       return orderMismatch;
     },
+    get wait() {
+      return wait;
+    },
+    /** 假装琴发来一条 MIDI 消息 */
+    midi: (bytes: number[]) => onMidiMessage(new Uint8Array(bytes), '测试'),
   },
 });
 

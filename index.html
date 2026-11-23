@@ -61,6 +61,11 @@
           </span>
           <button id="btn-loop" class="toggle" title="播完自动从头再来（L）">循环</button>
         </div>
+
+        <div class="group">
+          <button id="btn-wait" class="toggle" title="等待模式：光标停在要弹的音上，弹对了才往下走（W）">等我弹</button>
+          <button id="btn-midi" class="toggle" title="接电钢琴，看琴发来的信号和错音统计">电钢琴</button>
+        </div>
       </header>
 
       <div class="bar bar-hands">
@@ -134,6 +139,36 @@
         <button id="btn-lyrics-save" class="toggle on">保存</button>
         <button id="btn-lyrics-clear" class="toggle">清空</button>
         <span id="lyrics-status" class="library-tip"></span>
+      </div>
+    </dialog>
+
+    <dialog id="midi" class="library">
+      <div class="library-head">
+        <h2>电钢琴</h2>
+        <button id="btn-midi-close" class="icon-btn" aria-label="关闭">
+          <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>
+      <div class="lyrics-body midi-body">
+        <p id="midi-status"></p>
+        <p class="lyrics-note">
+          用 USB 线把琴接到电脑上（FP-40 用背面标着 Mobile/PC 的 USB-C 口），在电脑的 Chrome 或 Edge 里打开这个页面，点“连接”，浏览器问是否允许使用
+          MIDI 设备时选允许。之后每次打开会自动连上。
+        </p>
+        <h3>等我弹</h3>
+        <p class="lyrics-note">
+          把要练的那只手选成“我来弹”，再点工具栏上的“等我弹”。光标停在你要弹的音上，键盘上描边的键就是要按的；按对了才往下走，另一只手由电脑跟着你弹。
+          和弦要几个键一起按住。没接琴时可以点屏幕上的键盘来试。
+        </p>
+        <h3>错音</h3>
+        <p id="midi-stats" class="lyrics-note"></p>
+        <h3>琴发来的信号</h3>
+        <pre id="midi-log" class="midi-log"></pre>
+      </div>
+      <div class="library-foot">
+        <button id="btn-midi-connect" class="toggle on">连接</button>
+        <button id="btn-midi-reset" class="toggle">错音清零</button>
+        <span class="library-tip">信号一栏用来排查问题：按一个键应该出现“按下”和“松开”各一行</span>
       </div>
     </dialog>
 

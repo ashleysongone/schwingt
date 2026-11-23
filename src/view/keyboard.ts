@@ -12,6 +12,7 @@ export class Keyboard {
   private readonly keys = new Map<number, HTMLElement>();
   private readonly labels = new Map<number, HTMLElement>();
   private active = new Map<number, string>();
+  private marks = new Map<number, string>();
   private lo = 48;
   private hi = 84;
 
@@ -50,6 +51,8 @@ export class Keyboard {
     this.keys.clear();
     this.labels.clear();
     this.active = new Map();
+    const marks = this.marks;
+    this.marks = new Map();
     this.host.replaceChildren();
     let whites = 0;
     for (let m = this.lo; m <= this.hi; m++) if (!BLACK.has(m % 12)) whites++;
@@ -82,6 +85,21 @@ export class Keyboard {
       this.labels.set(m, lab);
       this.host.append(key);
     }
+    this.setMarks(marks);
+  }
+
+  /**
+   * 琴上的情况标到键上：due 是等待模式里正等着按的键，held 是按着的键，
+   * ok、bad 是等待模式里按对、按错的键。一个键可以有几个标记，用空格隔开。
+   */
+  setMarks(next: Map<number, string>): void {
+    for (const [midi, mark] of this.marks) {
+      if (next.get(midi) !== mark) this.keys.get(midi)?.classList.remove(...mark.split(' '));
+    }
+    for (const [midi, mark] of next) {
+      if (this.marks.get(midi) !== mark) this.keys.get(midi)?.classList.add(...mark.split(' '));
+    }
+    this.marks = new Map(next);
   }
 
   setActive(list: ActiveKey[]): void {

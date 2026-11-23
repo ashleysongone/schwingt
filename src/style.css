@@ -738,3 +738,62 @@ body.dragging #app::after {
   border-radius: 50%;
   background: currentColor;
 }
+
+/* ---------- 电钢琴、等待模式 ---------- */
+
+/* 等待模式里正等着按的键：描一圈边 */
+.key.due {
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+
+.key.black.due {
+  box-shadow: inset 0 0 0 3px #fffdf8;
+}
+
+/* 琴上按着的键 */
+.key.held {
+  background: #c9c1b1;
+}
+
+.key.black.held {
+  background: #6d6457;
+}
+
+.kb .key.ok,
+.kb .key.black.ok {
+  background: #3f9d5d;
+  border-color: #2c7443;
+}
+
+.kb .key.bad,
+.kb .key.black.bad {
+  background: #d2473f;
+  border-color: #9c2f29;
+}
+
+.wait-status {
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.wait-status.flash {
+  color: #d2473f;
+}
+
+.midi-body h3 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+
+.midi-log {
+  height: 150px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--line, #d9d2c3);
+  border-radius: 8px;
+  background: #fffdf8;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre;
+}

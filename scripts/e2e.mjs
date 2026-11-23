@@ -80,7 +80,8 @@ const info = await page.evaluate(() => {
     orderMismatch: s.orderMismatch,
     svg: document.querySelectorAll('#score-host svg').length,
     lyricTexts: Array.from(document.querySelectorAll('#score-host svg text')).filter((t) =>
-      /^(♯|♭)?(do|re|mi|fa|sol|la|si)$/.test(t.textContent.trim()),
+      // 默认的唱名方式是简谱数字
+      /^[♯♭]*[1-7]$/.test(t.textContent.trim()),
     ).length,
     keys: document.querySelectorAll('#keyboard .key').length,
     hands: Array.from(document.querySelectorAll('#hands .hand-name')).map((e) => e.textContent),
@@ -267,7 +268,7 @@ for (const [title, slug] of [
 
 // ---------- 歌词 ----------
 // 谱子里标了歌词位置的曲子才有“歌词”按钮；这里贴一串占位的字，看它们有没有写到旋律下面
-await openFromLibrary('反方向的钟（C 调版）');
+await openFromLibrary('反方向的钟（专属编配）');
 const countWords = () => page.evaluate(() => Array.from(document.querySelectorAll('#score-host svg text')).filter((t) => t.textContent.trim() === '啦').length);
 check('标了歌词位置的谱子有“歌词”按钮', await page.isVisible('#btn-lyrics'));
 await page.click('#btn-lyrics');
@@ -295,6 +296,33 @@ check('没标歌词位置的谱子不显示“歌词”按钮', !(await page.isV
 await page.setViewportSize({ width: 1024, height: 768 });
 await sleep(900);
 await page.screenshot({ path: join(outDir, '09-tablet.png') });
+// ---------- 等我弹（等待模式），用假的琴信号 ----------
+await page.click('#btn-wait');
+const waitStart = await page.evaluate(() => {
+  const s = window.__schwingt;
+  return { index: s.wait.index, keys: s.wait.target.keys, beat: s.player.beat, at: s.wait.target.beat, due: document.querySelectorAll('.key.due').length };
+});
+check('打开等我弹：光标停在要弹的音上，要按的键描了边', waitStart.beat === waitStart.at && waitStart.due === waitStart.keys.length, JSON.stringify(waitStart));
+const waitWrong = await page.evaluate(() => {
+  const s = window.__schwingt;
+  const wrongKey = [20, 21, 22].find((k) => !s.wait.target.keys.includes(k));
+  s.midi([0x90, wrongKey, 80]);
+  const bad = document.querySelectorAll('.key.bad').length;
+  s.midi([0x80, wrongKey, 0]);
+  return { wrong: s.wait.wrong, index: s.wait.index, bad };
+});
+check('按错：记一个错音，不往下走', waitWrong.wrong === 1 && waitWrong.index === waitStart.index, JSON.stringify(waitWrong));
+const waitHit = await page.evaluate(() => {
+  const s = window.__schwingt;
+  const keys = [...s.wait.target.keys];
+  for (const k of keys) s.midi([0x90, k, 80]);
+  for (const k of keys) s.midi([0x90, k, 0]);
+  return { index: s.wait.index, beat: s.player.beat, at: s.wait.target?.beat, status: document.querySelector('.wait-status').textContent };
+});
+check('按对：往下走一步，光标跟过去', waitHit.index === waitStart.index + 1 && waitHit.beat === waitHit.at, JSON.stringify(waitHit));
+await page.click('#btn-wait');
+check('关掉等我弹', (await page.evaluate(() => document.querySelector('.wait-status').textContent)) === '');
+
 await page.setViewportSize({ width: 820, height: 1180 });
 await sleep(900);
 await page.screenshot({ path: join(outDir, '10-tablet-portrait.png') });
