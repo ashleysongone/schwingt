@@ -55,7 +55,7 @@ node scripts/e2e.mjs                     用本机 Edge 无界面跑一遍主要
 node scripts/check-score.mjs <谱子文件>   导入一份谱子，核对解析和光标定位（需要先启动开发服务）
 node scripts/make-demo.mjs               重新生成测试用的小曲子（tests/fixtures/twinkle.musicxml）
 node scripts/make-custom-fanfangxiang.mjs 重新生成《反方向的钟》专属编配（按我的手重新编的一版）
-node scripts/make-medley.mjs             重新生成串烧《夜间巡航 × 诀别书 × 爱乐之城》
+node scripts/make-medley.mjs             重新生成串烧《夜间巡航 × 爱乐之城 × 诀别书》
 node scripts/check-repo.mjs              提交前检查（见下）
 ```
 
@@ -97,8 +97,9 @@ git config core.hooksPath .githooks
   换和弦只挪一个键，同时按下的八度全曲只有进副歌前那四下；右手副歌是三个音的和弦，长音先弹、另外两个音在拍点上补进去；
   从主歌到副歌每四小节加一层，最后是 E 上双手的和弦、停顿的重音和一串十六分音符冲进副歌；
   左手根音、五度来回的“钟摆”贯穿前奏、主歌、间奏和尾奏，尾奏把前奏的动机倒过来弹一遍。旋律对照 OnlineSequencer 上的公开序列 3955810（移到 C 调）。68 小节，标了歌词位置（歌词本身不在文件里）
-- 《夜间巡航 × 诀别书 × 爱乐之城（串烧）》：手工编配，音符写在 `scripts/make-medley.mjs` 里。夜间巡航（牛尾宪辅，《乒乓》原声）从 e 小调移到 a 小调，
-  诀别书（邓垚）移到 C 大调记谱，爱乐之城（Mia & Sebastian's Theme，Justin Hurwitz）从 A 大调移到 C 大调，三首都落在白键上，中间换拍号（3/4 和 4/4）。
-  旋律对照 OnlineSequencer 上的公开序列 3919740、400967，和人人钢琴网上的《诀别书》简谱（Music-16458）。58 小节
+- 《夜间巡航 × 爱乐之城 × 诀别书（串烧）》：手工编配，音符写在 `scripts/make-medley.mjs` 里。照抖音上常见的弹法，一口气连着弹：
+  全曲 4/4、一个速度，夜间巡航（牛尾宪辅，《乒乓》原声）开头，转爱乐之城（Another Day of Sun 的钢琴前奏，Justin Hurwitz），最后是诀别书（邓垚）。
+  三首都移到白键上，和声是同一圈（F – G – Am/Em），所以能直接接上；诀别书的时值写成原谱的两倍。
+  旋律对照 OnlineSequencer 上的公开序列 3919740、469248，和人人钢琴网上的《诀别书》简谱（Music-16458）。39 小节
 
 这些曲子的版权归原作者所有，扒谱只供个人练习，请不要拿去商用。
