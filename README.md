@@ -55,6 +55,7 @@ node scripts/e2e.mjs                     用本机 Edge 无界面跑一遍主要
 node scripts/check-score.mjs <谱子文件>   导入一份谱子，核对解析和光标定位（需要先启动开发服务）
 node scripts/make-demo.mjs               重新生成测试用的小曲子（tests/fixtures/twinkle.musicxml）
 node scripts/make-custom-fanfangxiang.mjs 重新生成《反方向的钟》专属编配（按我的手重新编的一版）
+node scripts/make-medley.mjs             重新生成串烧《夜间巡航 × 爱乐之城》
 node scripts/check-repo.mjs              提交前检查（见下）
 ```
 
@@ -87,7 +88,7 @@ git config core.hooksPath .githooks
 
 钢琴采样取自 Salamander Grand Piano V3（Alexander Holm，CC BY 3.0），经 Tone.js 项目整理。
 
-曲库里的《晴天》和《The Truth That You Leave》是网友扒的 MIDI，只用于个人练习：
+曲库里的《晴天》和《The Truth That You Leave》是网友扒的 MIDI，其余是照着网友的扒谱手工编的，只用于个人练习：
 
 - 《晴天》：GitHub 上 AutoPiano 项目里的 `static/midi/晴天.mid`
 - 《The Truth That You Leave》：OnlineSequencer 上的公开序列 5559401，按网站的导出规则转成 MIDI
@@ -96,5 +97,8 @@ git config core.hooksPath .githooks
   换和弦只挪一个键，同时按下的八度全曲只有进副歌前那四下；右手副歌是三个音的和弦，长音先弹、另外两个音在拍点上补进去；
   从主歌到副歌每四小节加一层，最后是 E 上双手的和弦、停顿的重音和一串十六分音符冲进副歌；
   左手根音、五度来回的“钟摆”贯穿前奏、主歌、间奏和尾奏，尾奏把前奏的动机倒过来弹一遍。旋律对照 OnlineSequencer 上的公开序列 3955810（移到 C 调）。68 小节，标了歌词位置（歌词本身不在文件里）
+- 《夜间巡航 × 爱乐之城（串烧）》：手工编配，音符写在 `scripts/make-medley.mjs` 里。夜间巡航（牛尾宪辅，《乒乓》原声）从 e 小调移到 a 小调，
+  爱乐之城（Mia & Sebastian's Theme，Justin Hurwitz）从 A 大调移到 C 大调，两首都落在白键上，中间换拍号（3/4 和 4/4）。
+  旋律对照 OnlineSequencer 上的公开序列 3919740 和 400967。原计划里的《诀别书》（邓垚）还没拿到谱子，脚本里留了位置
 
 这些曲子的版权归原作者所有，扒谱只供个人练习，请不要拿去商用。

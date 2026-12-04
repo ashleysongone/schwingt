@@ -19,5 +19,12 @@
     "composer": "周杰伦",
     "file": "fanfangxiang-de-zhong-custom.musicxml",
     "note": "按我的手重新编的一版，C 调，68 小节。左手不跳：每个和弦一个手位，最宽八度，换和弦只挪一个键；右手副歌是三个音的和弦；从主歌到副歌一层层推上去；尾奏把前奏的动机倒过来弹。带力度、踏板线、和弦名和指法，可以贴歌词"
+  },
+  {
+    "id": "medley-night-cruising-la-la-land",
+    "title": "夜间巡航 × 爱乐之城（串烧）",
+    "composer": "牛尾宪辅 / Justin Hurwitz",
+    "file": "medley-night-cruising-la-la-land.musicxml",
+    "note": "自己编的串烧，全在白键上，48 小节：爱乐之城的主题当引子（3/4）→ 夜间巡航一层层推到最响（4/4）→ 爱乐之城完整再现 → 尾声。左手不跳。《诀别书》还没拿到谱子，位置留着，之后补进去"
   }
 ]

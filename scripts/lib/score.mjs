@@ -13,6 +13,7 @@
 //   level     播放力度，1 是平常（中强）。写成 [从, 到] 就在这一小节里平滑过渡
 //   sing      这一小节的旋律对歌词，值是歌词段落的名字；同名段落再次出现时用同一段歌词
 //   repeat    'start' / 'end' 反复记号
+//   time      拍号，'3/4'：从这一小节起换拍号，一直用到下一次换。不写就是 4/4（一小节 16）；3/4 的一小节是 12
 // 整份谱子另有 key：调号，正数是几个升号，负数是几个降号，不写就是 C 大调。
 import { writeFileSync } from 'node:fs';
 
@@ -61,7 +62,7 @@ function parsePitch(name) {
 const pitchKey = (p) => `${p.step}${p.alter}${p.octave}`;
 const midiOf = (p) => (p.octave + 1) * 12 + SEMITONE[p.step] + p.alter;
 
-function parseHand(text, where) {
+function parseHand(text, where, len = BAR) {
   let pos = 0;
   const items = text
     .trim()
@@ -83,7 +84,7 @@ function parseHand(text, where) {
       pos += dur;
       return item;
     });
-  if (pos !== BAR) throw new Error(`${where}：时值加起来是 ${pos}，应该是 ${BAR}`);
+  if (pos !== len) throw new Error(`${where}：时值加起来是 ${pos}，应该是 ${len}`);
   return items;
 }
 
@@ -101,9 +102,9 @@ function parseMarks(text = '') {
 }
 
 /** 符杠：同一拍里相邻的八分、十六分音符连在一起 */
-function computeBeams(items) {
+function computeBeams(items, len = BAR) {
   const out = new Map();
-  for (let beat = 0; beat < BAR; beat += DIV) {
+  for (let beat = 0; beat < len; beat += DIV) {
     const short = items.filter((it) => it.pos >= beat && it.pos < beat + DIV && it.pitches.length && it.dur <= 3);
     // 只连挨着的：中间隔了休止或长音就各画各的
     const runs = [];
@@ -163,14 +164,14 @@ function keyAlter(key, step) {
 }
 
 /** 小节里某个位置的力度倍数 */
-function levelAt(level, pos) {
+function levelAt(level, pos, len = BAR) {
   if (level === undefined) return undefined;
-  return Array.isArray(level) ? level[0] + ((level[1] - level[0]) * pos) / BAR : level;
+  return Array.isArray(level) ? level[0] + ((level[1] - level[0]) * pos) / len : level;
 }
 
 /** 一只手在一小节里的全部音符。state 跨小节保留：还没接上的连线、统计 */
-function handXml(items, { staff, voice, before, state, where, level, key = 0 }) {
-  const beams = computeBeams(items);
+function handXml(items, { staff, voice, before, state, where, level, key = 0, len = BAR }) {
+  const beams = computeBeams(items, len);
   const altered = new Map(); // 这一小节里已经出现过的升降：'G2' -> 1
   const lines = [];
   for (const it of items) {
@@ -186,7 +187,7 @@ function handXml(items, { staff, voice, before, state, where, level, key = 0 }) 
     if (stops.size !== state.open.size) throw new Error(`${where}：连线后面的音高对不上`);
     it.tieStop = stops.size > 0;
     state.open = new Set(it.tie ? it.pitches.map(pitchKey) : []);
-    const loud = levelAt(level, it.pos);
+    const loud = levelAt(level, it.pos, len);
     it.pitches.forEach((p, k) => {
       const stop = stops.has(pitchKey(p));
       const slot = `${p.step}${p.octave}`;
@@ -221,8 +222,8 @@ function handXml(items, { staff, voice, before, state, where, level, key = 0 }) 
     });
   }
   // 记在小节末尾的记号（抬踏板、8va 结束）
-  for (const xml of before.get(BAR) ?? []) lines.push(xml);
-  before.delete(BAR);
+  for (const xml of before.get(len) ?? []) lines.push(xml);
+  before.delete(len);
   if (before.size) throw new Error(`${where}：位置 ${[...before.keys()].join('、')} 上没有音符，记号放不上去`);
   return lines.join('\n');
 }
@@ -249,8 +250,14 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
   const counters = new Map();
   const partLength = new Map();
 
+  let beats = 4;
   const measures = bars.map((bar, i) => {
     const where = `第 ${i + 1} 小节`;
+    const wanted = bar.time ? Number(/^(\d+)\/4$/.exec(bar.time)?.[1]) : beats;
+    if (!wanted) throw new Error(`${where}：看不懂的拍号 ${bar.time}`);
+    const timeChanged = i > 0 && wanted !== beats;
+    beats = wanted;
+    const len = beats * DIV;
     const lines = [`    <measure number="${i + 1}">`];
     if (bar.repeat === 'start') lines.push('      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>');
     if (i === 0) {
@@ -258,7 +265,7 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
         '      <attributes>',
         `        <divisions>${DIV}</divisions>`,
         `        <key><fifths>${key}</fifths><mode>major</mode></key>`,
-        '        <time><beats>4</beats><beat-type>4</beat-type></time>',
+        `        <time><beats>${beats}</beats><beat-type>4</beat-type></time>`,
         '        <staves>2</staves>',
         '        <clef number="1"><sign>G</sign><line>2</line></clef>',
         '        <clef number="2"><sign>F</sign><line>4</line></clef>',
@@ -270,10 +277,11 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
         '      </direction>',
       );
     }
+    if (timeChanged) lines.push(`      <attributes><time><beats>${beats}</beats><beat-type>4</beat-type></time></attributes>`);
     if (bar.label) lines.push(wordsXml(bar.label, 'font-weight="bold"'));
     if (bar.cue) lines.push(wordsXml(bar.cue, 'font-style="italic"'));
 
-    const rhItems = parseHand(bar.rh, `${where}右手`);
+    const rhItems = parseHand(bar.rh, `${where}右手`, len);
     const rhMarks = collect(
       parseMarks(bar.tempo).map(([pos, bpm]) => [pos, `      <sound tempo="${bpm}"/>`]),
       parseMarks(bar.ottava).map(([pos, type]) => [pos, ottavaXml(type)]),
@@ -281,10 +289,10 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
       bar.dyn ? [[0, dynXml(bar.dyn)]] : [],
       parseMarks(bar.chords).map(([pos, name]) => [pos, harmonyXml(name)]),
     );
-    lines.push(handXml(rhItems, { staff: 1, voice: 1, before: rhMarks, state: right, where: `${where}右手`, level: bar.level, key }));
-    lines.push(`      <backup><duration>${BAR}</duration></backup>`);
+    lines.push(handXml(rhItems, { staff: 1, voice: 1, before: rhMarks, state: right, where: `${where}右手`, level: bar.level, key, len }));
+    lines.push(`      <backup><duration>${len}</duration></backup>`);
     const lhMarks = collect(parseMarks(bar.pedal).map(([pos, type]) => [pos, pedalXml(type)]));
-    lines.push(handXml(parseHand(bar.lh, `${where}左手`), { staff: 2, voice: 5, before: lhMarks, state: left, where: `${where}左手`, level: bar.level, key }));
+    lines.push(handXml(parseHand(bar.lh, `${where}左手`, len), { staff: 2, voice: 5, before: lhMarks, state: left, where: `${where}左手`, level: bar.level, key, len }));
 
     // 歌词位置：这一小节旋律里每个新起的音对一个字，标了 _ 的和连线延续过来的不算
     if (bar.sing) {

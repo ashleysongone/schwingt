@@ -243,6 +243,7 @@ for (const [title, slug] of [
   ['晴天', 'qingtian'],
   ['The Truth That You Leave', 'truth'],
   ['反方向的钟（专属编配）', 'fanfangxiang-custom'],
+  ['夜间巡航 × 爱乐之城（串烧）', 'medley'],
 ]) {
   await openFromLibrary(title);
   const song = await page.evaluate(() => {
