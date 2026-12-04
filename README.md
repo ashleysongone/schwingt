@@ -4,7 +4,7 @@
 
 ## 启动
 
-双击 `start.cmd`，浏览器会打开 <http://localhost:5173/>。
+双击 `start.cmd`，开发服务起来之后浏览器会自动打开 <http://localhost:5173/>。
 第一次运行会自动安装依赖，需要本机装有 Node.js。
 
 平板上用：电脑和平板连同一个 Wi-Fi，启动后终端里会显示一行 `Network: http://192.168.x.x:5173/`，
@@ -53,7 +53,7 @@ npm test                                 模型层单元测试
 npm run build                            类型检查并打包到 dist/
 node scripts/e2e.mjs                     用本机 Edge 无界面跑一遍主要功能（需要先启动开发服务）
 node scripts/check-score.mjs <谱子文件>   导入一份谱子，核对解析和光标定位（需要先启动开发服务）
-node scripts/make-demo.mjs               重新生成示例曲
+node scripts/make-demo.mjs               重新生成测试用的小曲子（tests/fixtures/twinkle.musicxml）
 node scripts/make-custom-fanfangxiang.mjs 重新生成《反方向的钟》专属编配（按我的手重新编的一版）
 node scripts/check-repo.mjs              提交前检查（见下）
 ```

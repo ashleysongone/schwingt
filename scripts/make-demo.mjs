@@ -1,10 +1,10 @@
-// 生成自带的示例曲《小星星》（传统旋律，公有领域）。
+// 生成测试用的小曲子《小星星》（传统旋律，公有领域）。它不在曲库里，只给单元测试和 e2e 当样本。
 // 用法：node scripts/make-demo.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const out = resolve(dirname(fileURLToPath(import.meta.url)), '../public/scores/twinkle.musicxml');
+const out = resolve(dirname(fileURLToPath(import.meta.url)), '../tests/fixtures/twinkle.musicxml');
 
 const DIV = 2; // 每个四分音符分成 2 份
 const TYPES = { 1: 'eighth', 2: 'quarter', 4: 'half', 8: 'whole' };

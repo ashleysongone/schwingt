@@ -19,12 +19,5 @@
     "composer": "周杰伦",
     "file": "fanfangxiang-de-zhong-custom.musicxml",
     "note": "按我的手重新编的一版，C 调，68 小节。左手不跳：每个和弦一个手位，最宽八度，换和弦只挪一个键；右手副歌是三个音的和弦；从主歌到副歌一层层推上去；尾奏把前奏的动机倒过来弹。带力度、踏板线、和弦名和指法，可以贴歌词"
-  },
-  {
-    "id": "twinkle",
-    "title": "小星星",
-    "composer": "传统儿歌",
-    "file": "twinkle.musicxml",
-    "note": "示例曲，用来熟悉软件"
   }
 ]

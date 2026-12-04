@@ -1,7 +1,8 @@
 // 用本机的 Edge 无界面跑一遍主要功能，并截图。
 // 用法：先 npm run dev，再 node scripts/e2e.mjs [网址] [截图目录]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5173/';
@@ -16,8 +17,9 @@ function check(name, ok, detail = '') {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 默认用本机的 Edge；设了 E2E_BROWSER 就用它指的浏览器程序
 const browser = await chromium.launch({
-  channel: 'msedge',
+  ...(process.env.E2E_BROWSER ? { executablePath: process.env.E2E_BROWSER } : { channel: 'msedge' }),
   headless: true,
   args: ['--autoplay-policy=no-user-gesture-required'],
 });
@@ -51,8 +53,20 @@ async function openFromLibrary(title) {
   await sleep(300);
 }
 
-// 下面的基本功能都在示例曲上测
-await openFromLibrary('小星星');
+/** 导入测试用的小曲子（它不在自带曲库里） */
+const demoFile = resolve(dirname(fileURLToPath(import.meta.url)), '../tests/fixtures/twinkle.musicxml');
+async function openDemo() {
+  await page.setInputFiles('#file', demoFile);
+  await page.waitForFunction(
+    () => document.getElementById('busy').hidden && window.__schwingt.score?.title === '小星星' && window.__schwingt.view.isLoaded,
+    null,
+    { timeout: 60000 },
+  );
+  await sleep(300);
+}
+
+// 下面的基本功能都在这首小曲子上测
+await openDemo();
 
 // ---------- 打开后的状态 ----------
 const info = await page.evaluate(() => {
@@ -289,7 +303,7 @@ await page.click('#btn-lyrics-save');
 await page.waitForFunction(() => !document.getElementById('lyrics').open && document.getElementById('busy').hidden);
 await sleep(300);
 check('清空后歌词从谱面上去掉', (await countWords()) === 0);
-await openFromLibrary('小星星');
+await openDemo();
 check('没标歌词位置的谱子不显示“歌词”按钮', !(await page.isVisible('#btn-lyrics')));
 
 // ---------- 平板尺寸 ----------

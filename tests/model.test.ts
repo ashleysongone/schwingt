@@ -7,7 +7,7 @@ import { unroll } from '../src/model/sequence';
 import { keyName, labelFor, majorTonic, splitDots } from '../src/model/solfege';
 import { Timeline } from '../src/model/timeline';
 
-const demoXml = readFileSync(resolve(__dirname, '../public/scores/twinkle.musicxml'), 'utf8');
+const demoXml = readFileSync(resolve(__dirname, './fixtures/twinkle.musicxml'), 'utf8');
 
 /** 用几段小节内容拼一份最小的谱子。第一小节自动带上拍号等属性。 */
 function scoreOf(measures: string[], opts: { beats?: number; beatType?: number; fifths?: number; divisions?: number } = {}): string {
