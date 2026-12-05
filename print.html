@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Schwingt 打印谱子</title>
+    <style>
+      /* 给 scripts/make-pdf.mjs 用的打印页：一页 A4 一张谱 */
+      @page { size: A4; margin: 0; }
+      html, body { margin: 0; background: #fff; }
+      #sheet { width: 210mm; }
+      #sheet svg { display: block; break-after: page; }
+    </style>
+  </head>
+  <body>
+    <div id="sheet"></div>
+    <script type="module" src="/src/print.ts"></script>
+  </body>
+</html>

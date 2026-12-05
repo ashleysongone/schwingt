@@ -56,6 +56,7 @@ node scripts/check-score.mjs <谱子文件>   导入一份谱子，核对解析�
 node scripts/make-demo.mjs               重新生成测试用的小曲子（tests/fixtures/twinkle.musicxml）
 node scripts/make-custom-fanfangxiang.mjs 重新生成《反方向的钟》专属编配（按我的手重新编的一版）
 node scripts/make-medley.mjs             重新生成串烧《夜间巡航 × 爱乐之城 × 诀别书》
+node scripts/make-pdf.mjs <曲子 id> [输出文件]  把曲库里的一首谱子存成 A4 的 PDF，带简谱数字（需要先启动开发服务）
 node scripts/check-repo.mjs              提交前检查（见下）
 ```
 
