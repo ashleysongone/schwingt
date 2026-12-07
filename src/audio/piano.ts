@@ -134,8 +134,11 @@ export class Piano {
     };
   }
 
-  /** 节拍器的一下 */
-  click(when: number, accent: boolean): void {
+  /**
+   * 节拍器的一下。
+   * @param keep 单独的节拍器用：这一下不跟着 stopAll 一起收掉（逐个音试听时节拍器不该断）
+   */
+  click(when: number, accent: boolean, keep = false): void {
     const ctx = this.ctx;
     const t0 = Math.max(when, ctx.currentTime);
     const osc = ctx.createOscillator();
@@ -148,6 +151,10 @@ export class Piano {
     osc.connect(gain).connect(this.out);
     osc.start(t0);
     osc.stop(t0 + 0.08);
+    if (keep) {
+      osc.onended = () => gain.disconnect();
+      return;
+    }
     const voice: Voice = { src: osc, gain, start: t0, stop: t0 + 0.08 };
     this.voices.add(voice);
     osc.onended = () => {

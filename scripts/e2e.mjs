@@ -307,6 +307,37 @@ check('清空后歌词从谱面上去掉', (await countWords()) === 0);
 await openDemo();
 check('没标歌词位置的谱子不显示“歌词”按钮', !(await page.isVisible('#btn-lyrics')));
 
+// ---------- 单独的节拍器 ----------
+await page.click('#btn-solo-metro');
+await page.waitForSelector('#solo-metro[open]');
+await page.fill('#solo-bpm', '150');
+await page.dispatchEvent('#solo-bpm', 'change');
+await page.selectOption('#solo-beats', '3');
+await page.click('#btn-solo-toggle');
+await sleep(1300);
+const soloOn = await page.evaluate(() => ({
+  running: window.__schwingt.solo.running,
+  bpm: window.__schwingt.solo.bpm,
+  dots: document.querySelectorAll('#solo-dots i').length,
+  lit: document.querySelectorAll('#solo-dots i.now').length,
+  button: document.getElementById('btn-solo-toggle').textContent,
+  playing: window.__schwingt.player.playing,
+}));
+check('打拍子：不播放曲子也在响，灯跟着拍子亮', soloOn.running && soloOn.bpm === 150 && soloOn.dots === 3 && soloOn.lit === 1 && soloOn.button === '停止' && !soloOn.playing, JSON.stringify(soloOn));
+await page.screenshot({ path: join(outDir, '13-solo-metronome.png') });
+await page.click('#btn-solo-match');
+const soloMatch = await page.evaluate(() => ({ bpm: window.__schwingt.solo.bpm, beats: window.__schwingt.solo.perBar, tip: document.getElementById('solo-tip').textContent }));
+check('打拍子：能设成这首曲子的速度和拍号', soloMatch.beats === 4 && soloMatch.tip.includes(String(soloMatch.bpm)), JSON.stringify(soloMatch));
+await page.click('#btn-solo-close');
+const soloKept = await page.evaluate(() => window.__schwingt.solo.running && document.getElementById('btn-solo-metro').classList.contains('on'));
+check('打拍子：关掉窗口拍子不停', soloKept);
+await page.keyboard.press('Space');
+await sleep(400);
+const soloYield = await page.evaluate(() => ({ solo: window.__schwingt.solo.running, playing: window.__schwingt.player.playing }));
+check('打拍子：开始播放曲子时自动停下', !soloYield.solo && soloYield.playing, JSON.stringify(soloYield));
+await page.keyboard.press('Space');
+await sleep(200);
+
 // ---------- 平板尺寸 ----------
 await page.setViewportSize({ width: 1024, height: 768 });
 await sleep(900);

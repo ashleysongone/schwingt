@@ -49,6 +49,7 @@
         <div class="group">
           <button id="btn-metro" class="toggle" title="节拍器（M）">节拍器</button>
           <button id="btn-countin" class="toggle" title="开始前先数一小节">预备拍</button>
+          <button id="btn-solo-metro" class="toggle" title="单独的节拍器：不播放曲子，只打拍子（T）">打拍子</button>
         </div>
 
         <div class="group">
@@ -169,6 +170,50 @@
         <button id="btn-midi-connect" class="toggle on">连接</button>
         <button id="btn-midi-reset" class="toggle">错音清零</button>
         <span class="library-tip">信号一栏用来排查问题：按一个键应该出现“按下”和“松开”各一行</span>
+      </div>
+    </dialog>
+
+    <dialog id="solo-metro" class="library solo-metro">
+      <div class="library-head">
+        <h2>打拍子</h2>
+        <button id="btn-solo-close" class="icon-btn" aria-label="关闭">
+          <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>
+      <div class="lyrics-body solo-body">
+        <div id="solo-dots" class="solo-dots" aria-hidden="true"></div>
+        <div class="solo-row">
+          <button id="btn-solo-slower" class="icon-btn" title="慢一点">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
+          </button>
+          <label class="solo-bpm">
+            <span>每分钟</span>
+            <input id="solo-bpm" type="number" min="30" max="240" step="1" inputmode="numeric" aria-label="每分钟几拍" />
+            <span>拍</span>
+          </label>
+          <button id="btn-solo-faster" class="icon-btn" title="快一点">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12M12 6v12" /></svg>
+          </button>
+        </div>
+        <input id="solo-range" type="range" min="30" max="240" step="1" aria-label="速度" />
+        <label class="solo-row">
+          <span>每小节</span>
+          <select id="solo-beats" aria-label="每小节几拍">
+            <option value="2">2 拍</option>
+            <option value="3">3 拍</option>
+            <option value="4">4 拍</option>
+            <option value="6">6 拍</option>
+            <option value="0">不分强弱</option>
+          </select>
+        </label>
+        <p class="lyrics-note">
+          不播放曲子，只打拍子，自己照着谱子弹的时候用。关掉这个窗口拍子不会停，再点一次“停止”才停；开始播放曲子时会自动停下。
+        </p>
+      </div>
+      <div class="library-foot">
+        <button id="btn-solo-toggle" class="toggle on">开始</button>
+        <button id="btn-solo-match" class="toggle" title="把速度和拍号设成这首曲子现在的">用这首曲子的速度</button>
+        <span id="solo-tip" class="library-tip"></span>
       </div>
     </dialog>
 

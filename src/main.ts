@@ -11,6 +11,7 @@ import { keyName, labelFor, LABEL_MODES, LabelMode } from './model/solfege';
 import { Timeline } from './model/timeline';
 import { Score } from './model/types';
 import { WaitSession, waitSteps } from './model/waitMode';
+import { clampBpm, Metronome } from './audio/metronome';
 import { ActiveKey, Keyboard } from './view/keyboard';
 import { showLabels } from './view/jianpu';
 import { ScoreView } from './view/scoreView';
@@ -22,6 +23,9 @@ interface Settings {
   tempo: number;
   metronome: boolean;
   countIn: boolean;
+  /** 单独的节拍器：每分钟几拍、每小节几拍（0 是不分强弱） */
+  soloBpm: number;
+  soloBeats: number;
   labelMode: LabelMode;
   /** 关掉唱名的谱表 */
   labelsOff: number[];
@@ -34,6 +38,8 @@ const DEFAULTS: Settings = {
   tempo: 70,
   metronome: false,
   countIn: true,
+  soloBpm: 80,
+  soloBeats: 4,
   labelMode: 'number',
   labelsOff: [],
   zoom: 1,
@@ -147,6 +153,14 @@ const lyricsStatus = $('lyrics-status');
 const btnWait = $('btn-wait');
 const btnMidi = $('btn-midi');
 const midiDialog = $<HTMLDialogElement>('midi');
+const soloDialog = $<HTMLDialogElement>('solo-metro');
+const btnSolo = $('btn-solo-metro');
+const btnSoloToggle = $('btn-solo-toggle');
+const soloBpmInput = $<HTMLInputElement>('solo-bpm');
+const soloRange = $<HTMLInputElement>('solo-range');
+const soloBeats = $<HTMLSelectElement>('solo-beats');
+const soloDots = $('solo-dots');
+const soloTip = $('solo-tip');
 const midiStatus = $('midi-status');
 const midiStats = $('midi-stats');
 const midiLog = $('midi-log');
@@ -593,6 +607,56 @@ function showMidi(): void {
   if (!midiDialog.open) midiDialog.showModal();
 }
 
+// ---------- 单独的节拍器 ----------
+
+const solo = new Metronome({ now: () => piano.ctx.currentTime, click: (when, accent) => piano.click(when, accent, true) });
+solo.onBeat = (k) => {
+  soloDots.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('now', i === k));
+};
+
+/** 这首曲子现在位置上的速度（算上变速）和拍号 */
+function scoreBeat(): { bpm: number; beats: number } | undefined {
+  if (!timeline || !score) return undefined;
+  const beat = player.beat;
+  const m = score.measures[timeline.locate(beat).measure];
+  return { bpm: clampBpm((timeline.bpmAt(beat) * settings.tempo) / 100), beats: m?.beats ?? 4 };
+}
+
+function updateSolo(): void {
+  soloBpmInput.value = soloRange.value = String(solo.bpm);
+  soloBeats.value = String(solo.perBar);
+  const count = solo.perBar || 1;
+  if (soloDots.childElementCount !== count) soloDots.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
+  if (!solo.running) soloDots.querySelectorAll('i').forEach((dot) => dot.classList.remove('now'));
+  btnSoloToggle.textContent = solo.running ? '停止' : '开始';
+  btnSolo.classList.toggle('on', solo.running);
+  const here = scoreBeat();
+  soloTip.textContent = here ? `这首曲子现在是每分钟 ${here.bpm} 拍` : '';
+}
+
+function setSolo(bpm: number, beats = solo.perBar): void {
+  solo.bpm = settings.soloBpm = clampBpm(bpm);
+  solo.perBar = settings.soloBeats = beats;
+  saveSettings();
+  updateSolo();
+}
+
+async function toggleSolo(): Promise<void> {
+  if (solo.running) {
+    solo.stop();
+  } else {
+    if (player.playing) player.pause();
+    await piano.resume();
+    solo.begin();
+  }
+  updateSolo();
+}
+
+function showSolo(): void {
+  updateSolo();
+  if (!soloDialog.open) soloDialog.showModal();
+}
+
 // ---------- 工具栏 ----------
 
 function updateToolbar(): void {
@@ -809,6 +873,11 @@ async function syncWakeLock(): Promise<void> {
 }
 
 player.onChange = () => {
+  // 曲子一播放，单独的节拍器就让开
+  if (player.playing && solo.running) {
+    solo.stop();
+    updateSolo();
+  }
   dirty = true;
   void syncWakeLock();
   refreshWait();
@@ -841,6 +910,18 @@ function wire(): void {
     player.metronome = settings.metronome = !player.metronome;
     saveSettings();
     updateToolbar();
+  });
+  btnSolo.addEventListener('click', showSolo);
+  $('btn-solo-close').addEventListener('click', () => soloDialog.close());
+  btnSoloToggle.addEventListener('click', () => void toggleSolo());
+  $('btn-solo-slower').addEventListener('click', () => setSolo(solo.bpm - 1));
+  $('btn-solo-faster').addEventListener('click', () => setSolo(solo.bpm + 1));
+  soloRange.addEventListener('input', () => setSolo(Number(soloRange.value)));
+  soloBpmInput.addEventListener('change', () => setSolo(Number(soloBpmInput.value)));
+  soloBeats.addEventListener('change', () => setSolo(solo.bpm, Number(soloBeats.value)));
+  $('btn-solo-match').addEventListener('click', () => {
+    const here = scoreBeat();
+    if (here) setSolo(here.bpm, [2, 3, 4, 6].includes(here.beats) ? here.beats : 0);
   });
   btnCountIn.addEventListener('click', () => {
     player.countIn = settings.countIn = !player.countIn;
@@ -897,7 +978,7 @@ function wire(): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (libraryDialog.open || lyricsDialog.open || midiDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (libraryDialog.open || lyricsDialog.open || midiDialog.open || soloDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'SELECT' || tag === 'INPUT') {
       if (e.code !== 'Space') return;
@@ -922,6 +1003,9 @@ function wire(): void {
         break;
       case 'KeyM':
         btnMetro.click();
+        break;
+      case 'KeyT':
+        void toggleSolo();
         break;
       case 'KeyL':
         btnLoop.click();
@@ -972,6 +1056,9 @@ function wire(): void {
 
 async function init(): Promise<void> {
   player.metronome = settings.metronome;
+  solo.bpm = clampBpm(settings.soloBpm);
+  solo.perBar = settings.soloBeats;
+  updateSolo();
   player.countIn = settings.countIn;
   view.zoom = settings.zoom;
   wire();
@@ -1021,6 +1108,7 @@ Object.assign(window, {
     get wait() {
       return wait;
     },
+    solo,
     /** 假装琴发来一条 MIDI 消息 */
     midi: (bytes: number[]) => onMidiMessage(new Uint8Array(bytes), '测试'),
   },
