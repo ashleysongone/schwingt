@@ -3,18 +3,19 @@
 // 一个小节是一个对象：
 //   rh / lh   右手、左手的音符。记法：音名:时值，时值以十六分音符为单位，一小节是 16。
 //             后面可以跟 ~（和下一个同音高的音连起来）、/数字（指法）、^（延长记号）、_（这个音不对歌词）。
-//             r 是休止，和弦用 + 连接，最高音写在前面。
-//   chords    和弦标记，'F@0 G@8'：@ 后面是小节里的位置。支持 m、7、m7、m7b5、maj7、sus4、sus2 和 / 低音
+//             r 是休止，和弦用 + 连接，最高音写在前面。和弦后写 ~1 只延续最高音，下面的音可以换。
+//   chords    和弦标记，'F@0 G@8'：@ 后面是小节里的位置。和弦种类见 KIND，/ 后面写低音
 //   pedal     踏板，'start@0 change@8 stop@16'
 //   label     段落名（粗体）；cue 演奏提示（斜体）；dyn 力度记号（pp、p、mp、mf、f、ff），都写在小节开头
 //   wedge     'crescendo' / 'diminuendo' 从这一小节开头画渐强、渐弱的开口线，'stop' 在这一小节开头结束
 //   ottava    'start@12' 从这个位置起记成高八度（谱面低八度写、标 8va），'stop@16' 结束
 //   tempo     播放速度变化，'80@0 72@8'
-//   level     播放力度，1 是平常（中强）。写成 [从, 到] 就在这一小节里平滑过渡
+//   level     播放力度，1 是平常（中强）。写成 [从, 到] 就在这一小节里平滑过渡，也可以用 (位置, 谱表) => 力度
 //   sing      这一小节的旋律对歌词，值是歌词段落的名字；同名段落再次出现时用同一段歌词
 //   repeat    'start' / 'end' 反复记号
 //   time      拍号，'3/4'：从这一小节起换拍号，一直用到下一次换。不写就是 4/4（一小节 16）；3/4 的一小节是 12
-// 整份谱子另有 key：调号，正数是几个升号，负数是几个降号，不写就是 C 大调。
+//   key       从这一小节起改用新的调号。正数是几个升号，负数是几个降号，0 是无升降号
+// 整份谱子另有初始 key 和 mode（major / minor），不写就是 C 大调。
 import { writeFileSync } from 'node:fs';
 
 /** 每个四分音符分成 4 份：时值 1 就是十六分音符 */
@@ -40,6 +41,10 @@ const KIND = {
   m7: ['minor-seventh', 'm7'],
   m7b5: ['half-diminished', 'm7♭5'],
   maj7: ['major-seventh', 'maj7'],
+  dim7: ['diminished-seventh', 'dim7'],
+  9: ['dominant-ninth', '9'],
+  m9: ['minor-ninth', 'm9'],
+  maj9: ['major-ninth', 'maj9'],
   sus4: ['suspended-fourth', 'sus4'],
   sus2: ['suspended-second', 'sus2'],
 };
@@ -68,14 +73,14 @@ function parseHand(text, where, len = BAR) {
     .trim()
     .split(/\s+/)
     .map((tok) => {
-      const m = /^(r|[A-G][#b]?\d(?:\+[A-G][#b]?\d)*):(\d+)(~?)(?:\/(\d))?(\^?)(_?)$/.exec(tok);
+      const m = /^(r|[A-G][#b]?\d(?:\+[A-G][#b]?\d)*):(\d+)(~1?)?(?:\/(\d))?(\^?)(_?)$/.exec(tok);
       if (!m) throw new Error(`${where}：看不懂的记号 ${tok}`);
       const dur = Number(m[2]);
       if (!TYPE[dur]) throw new Error(`${where}：时值 ${dur} 写不成一个音符（${tok}）`);
       const item = {
         pitches: m[1] === 'r' ? [] : m[1].split('+').map(parsePitch),
         dur,
-        tie: m[3] === '~',
+        tie: m[3],
         finger: m[4],
         fermata: m[5] === '^',
         silent: m[6] === '_',
@@ -131,10 +136,10 @@ function computeBeams(items, len = BAR) {
 }
 
 function harmonyXml(name) {
-  const m = /^([A-G])([#b]?)(m7b5|m7|maj7|sus4|sus2|m|7)?(?:\/([A-G])([#b]?))?$/.exec(name);
-  if (!m) throw new Error(`看不懂的和弦名 ${name}`);
+  const m = /^([A-G])([#b]?)([a-z0-9]*)(?:\/([A-G])([#b]?))?$/.exec(name);
+  if (!m || !Object.hasOwn(KIND, m[3])) throw new Error(`看不懂的和弦名 ${name}`);
   const alter = (s) => (s === '#' ? 1 : -1);
-  const [kind, text] = KIND[m[3] ?? ''];
+  const [kind, text] = KIND[m[3]];
   return [
     '      <harmony print-frame="no">',
     `        <root><root-step>${m[1]}</root-step>${m[2] ? `<root-alter>${alter(m[2])}</root-alter>` : ''}</root>`,
@@ -186,17 +191,19 @@ function handXml(items, { staff, voice, before, state, where, level, key = 0, le
     const stops = new Set(it.pitches.map(pitchKey).filter((k) => state.open.has(k)));
     if (stops.size !== state.open.size) throw new Error(`${where}：连线后面的音高对不上`);
     it.tieStop = stops.size > 0;
-    state.open = new Set(it.tie ? it.pitches.map(pitchKey) : []);
-    const loud = levelAt(level, it.pos, len);
+    const tied = it.tie === '~1' ? it.pitches.slice(0, 1) : it.tie ? it.pitches : [];
+    state.open = new Set(tied.map(pitchKey));
+    const loud = typeof level === 'function' ? level(it.pos, staff) : levelAt(level, it.pos, len);
     it.pitches.forEach((p, k) => {
       const stop = stops.has(pitchKey(p));
+      const start = state.open.has(pitchKey(p));
       const slot = `${p.step}${p.octave}`;
       const shown = altered.get(slot) ?? keyAlter(key, p.step);
       const accidental = !stop && p.alter !== shown ? ACCIDENTAL[p.alter] : '';
       altered.set(slot, p.alter);
       const notations = [
         stop ? '<tied type="stop"/>' : '',
-        it.tie ? '<tied type="start"/>' : '',
+        start ? '<tied type="start"/>' : '',
         it.finger && k === 0 ? `<technical><fingering>${it.finger}</fingering></technical>` : '',
         it.fermata && k === 0 ? '<fermata type="upright"/>' : '',
       ].join('');
@@ -209,7 +216,7 @@ function handXml(items, { staff, voice, before, state, where, level, key = 0, le
           `<pitch><step>${p.step}</step>${p.alter ? `<alter>${p.alter}</alter>` : ''}<octave>${p.octave}</octave></pitch>`,
           `<duration>${it.dur}</duration>`,
           stop ? '<tie type="stop"/>' : '',
-          it.tie ? '<tie type="start"/>' : '',
+          start ? '<tie type="start"/>' : '',
           `<voice>${voice}</voice><type>${type}</type>${dotted ? '<dot/>' : ''}`,
           accidental ? `<accidental>${accidental}</accidental>` : '',
           `<staff>${staff}</staff>`,
@@ -239,10 +246,10 @@ function collect(...lists) {
 }
 
 /**
- * @param {{ title: string, composer: string, software: string, tempo: number, key?: number, bars: object[] }} spec
+ * @param {{ title: string, composer: string, software: string, tempo: number, key?: number, mode?: 'major' | 'minor', bars: object[] }} spec
  * @returns {{ xml: string, summary: string, slots: number }}
  */
-export function buildScore({ title, composer, software, tempo, key = 0, bars }) {
+export function buildScore({ title, composer, software, tempo, key = 0, mode = 'major', bars }) {
   const right = { open: new Set(), notes: [] };
   const left = { open: new Set(), notes: [] };
   /** 歌词位置：{ bar, pos, part, k }，k 是它在自己那一段歌词里是第几个字 */
@@ -256,6 +263,9 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
     const wanted = bar.time ? Number(/^(\d+)\/4$/.exec(bar.time)?.[1]) : beats;
     if (!wanted) throw new Error(`${where}：看不懂的拍号 ${bar.time}`);
     const timeChanged = i > 0 && wanted !== beats;
+    const keyChanged = i > 0 && bar.key !== undefined && bar.key !== key;
+    key = bar.key ?? key;
+    const keyXml = `<key><fifths>${key}</fifths><mode>${mode}</mode></key>`;
     beats = wanted;
     const len = beats * DIV;
     const lines = [`    <measure number="${i + 1}">`];
@@ -264,7 +274,7 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
       lines.push(
         '      <attributes>',
         `        <divisions>${DIV}</divisions>`,
-        `        <key><fifths>${key}</fifths><mode>major</mode></key>`,
+        `        ${keyXml}`,
         `        <time><beats>${beats}</beats><beat-type>4</beat-type></time>`,
         '        <staves>2</staves>',
         '        <clef number="1"><sign>G</sign><line>2</line></clef>',
@@ -277,6 +287,7 @@ export function buildScore({ title, composer, software, tempo, key = 0, bars }) 
         '      </direction>',
       );
     }
+    if (keyChanged) lines.push(`      <attributes>${keyXml}</attributes>`);
     if (timeChanged) lines.push(`      <attributes><time><beats>${beats}</beats><beat-type>4</beat-type></time></attributes>`);
     if (bar.label) lines.push(wordsXml(bar.label, 'font-weight="bold"'));
     if (bar.cue) lines.push(wordsXml(bar.cue, 'font-style="italic"'));

@@ -244,6 +244,7 @@ for (const [title, slug] of [
   ['The Truth That You Leave', 'truth'],
   ['反方向的钟（专属编配）', 'fanfangxiang-custom'],
   ['夜间巡航 × 爱乐之城 × 诀别书（串烧）', 'medley'],
+  ['归航 · 钢琴独奏（夜间巡航 × 爱乐之城 × 诀别书）', 'medley-solo'],
 ]) {
   await openFromLibrary(title);
   const song = await page.evaluate(() => {
@@ -374,6 +375,15 @@ await sleep(900);
 await page.screenshot({ path: join(outDir, '10-tablet-portrait.png') });
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 check('竖屏平板没有横向溢出', overflow <= 0, `${overflow}px`);
+
+// 练习链接应当优先于上次打开的曲子，按谱面小节号选段，并且等人按播放。
+await page.goto(new URL('?score=medley-solo&bars=23-28', url).href);
+await page.waitForFunction(() => window.__schwingt?.view.isLoaded && document.getElementById('busy').hidden);
+const trial = await page.evaluate(() => {
+  const { score, timeline, player } = window.__schwingt;
+  return { title: score.title, first: timeline.segments[0].measure, last: timeline.segments.at(-1).measure, loop: player.loop, playing: player.playing };
+});
+check('从链接直接试弹《归航》转场', trial.title.startsWith('归航') && trial.first === 22 && trial.last === 27 && trial.loop && !trial.playing, JSON.stringify(trial));
 
 check('浏览器控制台没有报错', logs.filter((l) => !/AudioContext/.test(l)).length === 0, logs.slice(0, 6).join(' | '));
 

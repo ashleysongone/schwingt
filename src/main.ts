@@ -1080,9 +1080,19 @@ async function init(): Promise<void> {
   });
 
   const items = await refreshLibrary();
-  const start = items.find((i) => i.id === settings.lastScore) ?? items[0];
-  if (start) await openScore(start.id, start.title, start.composer);
-  else emptyEl.hidden = false;
+  // 练习链接只从自带曲库选谱，没指定曲子时仍打开上次练习的那首。
+  const params = new URLSearchParams(location.search);
+  const linked = items.find((i) => i.builtin && i.id === `builtin:${params.get('score')}`);
+  const start = linked ?? items.find((i) => i.id === settings.lastScore) ?? items[0];
+  if (start) {
+    await openScore(start.id, start.title, start.composer);
+    const range = /^(\d+)-(\d+)$/.exec(params.get('bars') ?? '');
+    if (linked && score && range) {
+      const from = Number(range[1]);
+      const to = Number(range[2]);
+      if (1 <= from && from <= to && to <= score.measures.length) setRegion({ from: from - 1, to: to - 1 });
+    }
+  } else emptyEl.hidden = false;
   requestAnimationFrame(frame);
 }
 

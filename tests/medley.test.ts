@@ -4,64 +4,68 @@ import { describe, expect, it } from 'vitest';
 import { parseMusicXml } from '../src/model/musicxml';
 import { Timeline } from '../src/model/timeline';
 
-// scripts/make-medley.mjs 生成的串烧：守住几条不该变的性质
 const xml = readFileSync(resolve(__dirname, '../public/scores/medley.musicxml'), 'utf8');
+const score = parseMusicXml(xml);
+const tl = new Timeline(score);
+const attacks = (bar: number, track = 0) => score.notes.filter((n) => n.track === track && n.measure === bar - 1);
+const keys = (bar: number, start: number, track = 0) =>
+  attacks(bar, track).filter((n) => n.start === start).map((n) => n.midi).sort((a, b) => a - b);
 
-describe('夜间巡航 × 爱乐之城 × 诀别书 串烧', () => {
-  const score = parseMusicXml(xml);
-  const right = score.notes.filter((n) => n.track === 0);
-  const left = score.notes.filter((n) => n.track === 1);
-  const melody = (bar: number): number[] => right.filter((n) => n.measure === bar - 1).map((n) => n.midi);
-  const loudest = (bar: number): number => Math.max(...right.filter((n) => n.measure === bar - 1).map((n) => n.level ?? 1));
-
-  it('39 小节，全曲 4/4，只有结尾三小节慢下来', () => {
-    expect(score.measures).toHaveLength(39);
-    for (const m of score.measures) expect([m.beats, m.beatType, m.duration]).toEqual([4, 4, 4]);
-    expect(new Timeline(score).total).toBe(39 * 4);
-    expect(score.measures[0].tempos).toEqual([{ offset: 0, bpm: 120 }]);
-    const changes = score.measures.flatMap((m, i) => (i > 0 && m.tempos.length ? [i + 1] : []));
-    expect(changes).toEqual([37, 38, 39]);
-  });
-
-  it('全在白键上，两只手分在中央 C 两边', () => {
-    expect(score.notes.every((n) => n.alter === 0)).toBe(true);
-    expect(Math.min(...right.map((n) => n.midi))).toBeGreaterThanOrEqual(60);
-    expect(Math.max(...left.map((n) => n.midi))).toBeLessThanOrEqual(60);
-  });
-
-  it('左手不跳：只有 F、G、A 三个挨着的手位，每个手位不超过八度；右手同时最多三个音、在六度以内', () => {
-    for (let bar = 0; bar < score.measures.length; bar++) {
-      const here = left.filter((n) => n.measure === bar).map((n) => n.midi);
-      expect([41, 43, 45]).toContain(Math.min(...here));
-      expect(Math.max(...here) - Math.min(...here)).toBeLessThanOrEqual(12);
-    }
-    const groups = new Map<string, number[]>();
-    for (const n of right) groups.set(`${n.measure}:${n.start}`, [...(groups.get(`${n.measure}:${n.start}`) ?? []), n.midi]);
-    for (const midis of groups.values()) {
-      expect(midis.length).toBeLessThanOrEqual(3);
-      expect(Math.max(...midis) - Math.min(...midis)).toBeLessThanOrEqual(9);
+describe('夜间巡航 × 爱乐之城 × 诀别书 · 视频听写', () => {
+  it('原调、原速，四段与视频的钢琴入口对齐', () => {
+    expect(score.measures).toHaveLength(32);
+    expect(score.measures.every((m) => m.fifths === 1 && m.mode === 'minor')).toBe(true);
+    expect(score.measures.flatMap((m) => m.tempos)).toEqual([{ offset: 0, bpm: 132 }]);
+    // 原声有短引子。谱从第一下钢琴算起，演奏落点允许有少量偏移。
+    for (const [bar, second] of [[1, 3.08], [9, 17.60], [17, 32.13], [25, 47.14]]) {
+      const actual = 3.08 + tl.secAt(tl.segments[bar - 1].start);
+      expect(Math.abs(actual - second)).toBeLessThan(0.06);
     }
   });
 
-  it('三首的顺序和开头', () => {
-    // 夜间巡航：la 敲六下，让到 sol，再回来
-    expect(melody(1)).toEqual([69, 69, 69, 69, 69, 69, 67, 69]);
-    // 爱乐之城：fa la do do fa fa la do do；第二遍高八度
-    expect(melody(13)).toEqual([65, 69, 72, 72, 65, 65, 69, 72, 72]);
-    expect(melody(17)).toEqual(melody(13).map((m) => m + 12));
-    // 诀别书：la（带和弦）mi re mi re｜mi 高音la mi re
-    expect(melody(21).filter((m) => m >= 69)).toEqual([69, 76, 74, 76, 74]);
-    expect(melody(22)).toEqual([76, 81, 76, 74]);
-    // 加花段：拇指守着 la
-    expect(melody(30)).toEqual([76, 69, 81, 69, 76, 69, 74, 69]);
+  it('夜间巡航低音先入，反拍起旋律，末段回到同一主题', () => {
+    for (const first of [1, 25]) {
+      expect(keys(first, 0, 1)).toEqual([36, 48]);
+      expect(keys(first, 0)).toEqual([]);
+      expect(attacks(first).map((n) => n.midi)).toEqual([64, 64, 64, 64, 64, 62, 64]);
+      expect(attacks(first).at(-1)).toMatchObject({ start: 3.5, dur: 1 });
+      expect(attacks(first + 4).map((n) => n.midi)).toEqual([71, 69, 71, 69, 71, 67, 64]);
+      expect(attacks(first + 7).at(-1)).toMatchObject({ start: 3.5, midi: 64 });
+    }
   });
 
-  it('力度一路往上推，诀别书加花那段最响，结尾收回去', () => {
-    expect(loudest(1)).toBeLessThan(loudest(5));
-    expect(loudest(5)).toBeLessThan(loudest(9));
-    expect(loudest(9)).toBeLessThan(loudest(13));
-    expect(loudest(13)).toBeLessThan(loudest(17));
-    expect(loudest(34)).toBe(Math.max(...right.map((n) => n.level ?? 1)));
-    expect(loudest(39)).toBeLessThan(loudest(1));
+  it('爱乐之城两遍的高音双音和提前进入的切分音，连线处不再敲键', () => {
+    for (const first of [9, 13]) {
+      expect(keys(first, 0)).toEqual([72, 76]);
+      expect(keys(first, 2.75)).toEqual([74, 78]);
+      expect(keys(first, 3)).toEqual([]);
+      expect(keys(first, 3.5)).toEqual([76, 79]);
+      expect(keys(first + 2, 2.75)).toEqual([83, 86]);
+      expect([0, 1, 2, 3].map((i) => keys(first + i, 0, 1))).toEqual([[36], [38], [43], [40]]);
+      expect(keys(first + 2, 0.5, 1)).toEqual([50, 55]);
+    }
+  });
+
+  it('诀别书保留两次升 G 经过音，第二句向上接入高音交替', () => {
+    expect(keys(17, 0)).toEqual([67, 71]);
+    for (const bar of [18, 22]) {
+      expect(keys(bar, 1.5)).toEqual([64, 68]);
+      expect(keys(bar, 2)).toEqual([66, 69]);
+    }
+    expect(keys(20, 2)).toEqual([64, 67]);
+    expect(attacks(24).map((n) => n.midi)).toEqual([76, 78, 76, 78, 76, 74, 76]);
+  });
+
+  it('第 24 小节的鼓花占一拍，循环跨过转场时第 25 小节仍落在正拍', () => {
+    expect(tl.total).toBe(129);
+    for (const m of score.measures) {
+      const beats = m.index === 23 ? 5 : 4;
+      expect([m.beats, m.beatType, m.duration]).toEqual([beats, 4, beats]);
+    }
+    const cut = new Timeline(score, { from: 23, to: 24 });
+    expect(cut.total).toBe(9);
+    expect(cut.clicks.filter((c) => c.accent).map((c) => c.beat)).toEqual([0, 5]);
+    expect(cut.notes.some((n) => n.start < 5 && n.soundEnd > 4)).toBe(false);
+    expect(cut.notes.filter((n) => n.start === 5).map((n) => n.note.midi)).toEqual([36, 48]);
   });
 });
