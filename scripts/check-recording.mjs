@@ -136,13 +136,22 @@ try {
   await page.screenshot({ path: dir + '/tablet.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.click('#btn-history-close');
+  await page.click('#map-span [data-span="1"]');
+  await page.click('#map-next');
+  await page.click('#map-span [data-span="second"]');
   await start();
+  await page.selectOption('#map-start', '24');
+  assert.equal(await page.inputValue('#map-start'), '22');
   await send();
   await page.evaluate(() => window.disconnectPiano());
   await page.waitForSelector('#btn-record[aria-pressed=false]:enabled');
   const all = await files();
   assert.equal(all.length, 4);
   assert.equal(all[0].interrupted, true);
+  assert.deepEqual(all[0].score.bars, [23, 23]);
+  assert.equal(all[0].score.section, '副歌');
+  assert.equal(all[0].score.half, 'second');
+  assert.match(all[0].midiFile, /小节后半/);
   assert.deepEqual(errors, []);
   console.log('通过 · 写入失败、重试、备份下载、平板布局、断开自动收尾');
 } finally {

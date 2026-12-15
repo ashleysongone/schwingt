@@ -453,6 +453,294 @@ button:disabled {
   -webkit-overflow-scrolling: touch;
 }
 
+/* 保留五线谱的排版尺寸，随时可切回选段起点。 */
+#score-host[inert] {
+  visibility: hidden;
+}
+
+/* 合拍图固定用简谱，原谱的唱名和歌词设置保留到切回时。 */
+.in-map .bar-hands .select-wrap,
+.in-map .hand .toggle,
+.in-map #btn-lyrics {
+  display: none;
+}
+
+.in-map .info {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#beat-map {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  font-size: 14px;
+}
+
+.map-tools,
+.map-foot,
+.map-legend,
+.map-jump {
+  display: flex;
+  align-items: center;
+}
+
+.map-tools,
+.map-foot {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 9px max(16px, calc((100% - 1160px) / 2));
+  background: var(--panel);
+}
+
+.map-tools {
+  border-bottom: 1px solid var(--line);
+}
+
+.map-jump {
+  gap: 4px;
+}
+
+.map-jump button,
+.map-jump select {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  padding: 0 9px;
+}
+
+.map-jump select {
+  font-weight: 600;
+  max-width: 190px;
+  text-overflow: ellipsis;
+}
+
+#map-sound {
+  margin-left: auto;
+}
+
+#map-span button {
+  white-space: nowrap;
+}
+
+#map-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#map-bars {
+  width: min(100%, 1192px);
+  margin: auto;
+  padding: 0 16px;
+}
+
+.map-bar {
+  --lane-min: 44px;
+  --note-step: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  padding: 8px 0;
+}
+
+.map-bar + .map-bar {
+  border-top: 1px solid var(--line);
+}
+
+.map-block {
+  display: flex;
+  min-width: 0;
+}
+
+.map-lane {
+  display: grid;
+  grid-template-rows: 24px var(--lanes) 23px;
+  gap: 4px;
+  align-items: stretch;
+  text-align: center;
+}
+
+.map-side {
+  width: 56px;
+  flex: none;
+  padding-right: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.map-track {
+  color: #557127;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-track.t0 { color: #23599e; }
+.map-track.t1 { color: #aa4f0b; }
+
+.map-cell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.map-cell + .map-cell.strong {
+  margin-left: 9px;
+}
+
+.map-cell.strong .map-notes,
+.map-cell:nth-child(2) .map-notes {
+  border-radius: 8px 0 0 8px;
+}
+
+.map-cell:last-child .map-notes,
+.map-cell:has(+ .strong) .map-notes {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.map-notes,
+.map-count,
+.map-press {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.map-count {
+  color: #767e8a;
+  font-size: 15px;
+}
+
+.strong .map-count,
+.map-press.both {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.map-notes {
+  --tone: 88 130 36;
+  flex-direction: column;
+  font-weight: 650;
+  font-size: 21px;
+  line-height: var(--note-step);
+  background: rgb(var(--tone) / 0.09);
+  color: #182336;
+}
+
+.map-notes.t0 { --tone: 48 110 207; }
+.map-notes.t1 { --tone: 238 125 33; }
+.map-notes.attack { background: rgb(var(--tone) / 0.25); }
+.map-notes.rest { background: #f6f6f4; color: #92918d; font-weight: 400; font-size: 17px; }
+.map-hold { color: rgb(var(--tone) / 0.8); font-weight: 400; font-size: 17px; }
+.map-press { color: #554d41; font-size: 15px; }
+
+.map-cell:hover {
+  background: #fcf4da;
+}
+
+.map-cell.current {
+  background: #fff2bc;
+  box-shadow: inset 0 0 0 2px #dc9c20;
+}
+
+.map-cell.current .map-count {
+  color: white;
+  background: #80500d;
+  border-radius: 7px 7px 0 0;
+}
+
+.map-foot {
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+
+.map-foot .toggle {
+  height: 34px;
+}
+
+.map-legend {
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #635e56;
+}
+
+.map-legend b {
+  margin-right: 3px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* 笔记本上尽量把两小节和下方键盘同时放下。 */
+@container (height < 545px) {
+  .map-tools, .map-foot { padding-block: 5px; }
+  .map-bar { --lane-min: 34px; --note-step: 22px; padding: 5px 0; }
+  .map-lane { grid-template-rows: 20px var(--lanes) 21px; gap: 2px; }
+  .map-notes { font-size: 18px; }
+  .map-count, .map-press { font-size: 14px; }
+  .strong .map-count, .map-press.both { font-size: 16px; }
+}
+
+@media (max-height: 760px) {
+  .in-map .kb { height: 90px; }
+}
+
+@media (max-width: 1024px) {
+  #map-span button,
+  #map-sound button { padding: 0 8px; }
+  .map-tools { gap: 6px; }
+  .map-jump select { max-width: 142px; }
+  .map-bar { column-gap: 12px; }
+}
+
+@container (min-height: 545px) and (max-width: 1024px) {
+  .map-bar { --lane-min: 40px; padding: 6px 0; }
+}
+
+@media (max-width: 760px) {
+  #app.in-map {
+    --tap: 34px;
+    grid-template-rows: auto auto minmax(350px, 1fr) auto auto;
+  }
+  .in-map .bar { padding: 4px 8px; gap: 4px 8px; font-size: 13px; }
+  .in-map .title-btn { max-width: calc(100% - 182px); font-size: 14px; }
+  .in-map .bar .toggle { padding: 0 7px; }
+  .in-map .hands { gap: 4px; }
+  .in-map .hand { gap: 4px; padding: 2px 2px 2px 5px; }
+  .in-map .hand .dot { display: none; }
+  .in-map .hand.t0 .hand-name { color: var(--rh); }
+  .in-map .hand.t1 .hand-name { color: var(--lh); }
+  .in-map .hand .seg button { padding: 0 5px; }
+  .in-map .kb { height: 88px; }
+  #beat-map { font-size: 13px; }
+  .map-jump select { max-width: min(142px, 100vw - 215px); }
+  .map-tools, .map-foot { padding: 5px 8px; gap: 5px; }
+  #map-span { order: 1; overflow-x: auto; }
+  #map-span button { padding: 0 7px; }
+  .map-legend { gap: 3px 8px; font-size: 12px; }
+  #map-bars { padding: 0 6px; }
+  .map-side { width: 43px; font-size: 12px; }
+  .map-cell + .map-cell.strong { margin-left: 4px; }
+}
+
 .sheet {
   position: relative;
   min-height: 100%;

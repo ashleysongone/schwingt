@@ -39,7 +39,8 @@ function safeName(s: string): string {
 export function takePath(take: Take): [string, string, string] {
   const [day, time] = take.localTime.split('T');
   const bars = take.score?.bars;
-  const segment = bars ? `_第${bars[0]}-${bars[1]}小节` : '';
+  const half = take.score?.half;
+  const segment = bars ? `_第${bars[0]}-${bars[1]}小节` + (half ? half === 'first' ? '前半' : '后半' : '') : '';
   return [day, safeName(take.score?.title ?? '自由练习'), time.replace(/[:.]/g, '-') + segment + '_' + take.id.slice(0, 8)];
 }
 

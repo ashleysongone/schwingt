@@ -29,6 +29,7 @@ export class Piano {
   private readonly buffers = new Map<number, AudioBuffer>();
   private readonly sampled: number[] = [];
   private readonly voices = new Set<Voice>();
+  private readonly taps = new Map<boolean, AudioBuffer>();
   loaded = false;
 
   constructor() {
@@ -161,6 +162,35 @@ export class Piano {
       this.voices.delete(voice);
       gain.disconnect();
     };
+  }
+
+  /** 拍桌练节奏。右手清脆、左手低沉。 */
+  tap(when: number, left: boolean): void {
+    const ctx = this.ctx;
+    let buf = this.taps.get(left);
+    if (!buf) {
+      buf = ctx.createBuffer(1, Math.ceil(0.16 * ctx.sampleRate), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      const f = left ? 155 : 415;
+      let noise = 0;
+      for (let i = 0; i < data.length; i++) {
+        const t = i / ctx.sampleRate;
+        noise = 0.6 * noise + 0.4 * (Math.random() * 2 - 1);
+        const phase = 2 * Math.PI * f * t;
+        data[i] = 0.48 * noise * Math.exp(-185 * t)
+          + 0.28 * Math.sin(phase) * Math.exp(-39 * t)
+          + 0.14 * Math.sin(2.71 * phase) * Math.exp(-74 * t);
+      }
+      this.taps.set(left, buf);
+    }
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buf;
+    src.connect(gain).connect(this.out);
+    const voice = { src, gain, start: when, stop: when + buf.duration };
+    this.voices.add(voice);
+    src.onended = () => this.voices.delete(voice);
+    src.start(when);
   }
 
   /** 立刻收掉所有正在响和已安排的音 */

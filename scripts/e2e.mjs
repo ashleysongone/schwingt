@@ -190,6 +190,7 @@ const region = await page.evaluate(() => {
   };
 });
 check('选出第 2–3 小节并自动打开循环', region.region?.from === 1 && region.region?.to === 2 && region.loop && region.total === 8, JSON.stringify(region));
+check('选完自动显示两小节简谱合拍图', await page.isVisible('#beat-map') && await page.locator('.map-bar').count() === 2);
 await page.screenshot({ path: join(outDir, '06-region.png') });
 
 // 关掉预备拍，把速度拉到 120%，看循环能不能回到开头
@@ -384,6 +385,88 @@ const trial = await page.evaluate(() => {
   return { title: score.title, first: timeline.segments[0].measure, last: timeline.segments.at(-1).measure, loop: player.loop, playing: player.playing };
 });
 check('从链接直接试弹《归航》转场', trial.title.startsWith('归航') && trial.first === 22 && trial.last === 27 && trial.loop && !trial.playing, JSON.stringify(trial));
+check('合拍图在平板上不横向溢出', await page.evaluate(() => {
+  const scroll = document.getElementById('map-scroll');
+  return scroll.scrollWidth <= scroll.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+}));
+
+// ---------- 合拍图拆练和合练 ----------
+await page.setViewportSize({ width: 1366, height: 768 });
+await page.goto(new URL('?score=fanfangxiang-de-zhong-custom&bars=6-13', url).href);
+await page.waitForSelector('.map-cell.current');
+const bars = () => page.evaluate(() => window.__schwingt.timeline.segments.map((s) => s.measure + 1).join(','));
+const span = (id) => page.click(`#map-span [data-span="${id}"]`);
+await span(1);
+await page.click('#map-next');
+check('单练主歌第 7 小节', await bars() === '7' && (await page.innerText('#map-start option:checked')).includes('主歌'));
+await span(2);
+check('第 7 小节合并到第 6、7 小节', await bars() === '6,7');
+await span(4);
+check('主歌前 4 小节按 64 格显示', await bars() === '6,7,8,9' && await page.locator('.map-cell').count() === 64);
+await span('all');
+check('回到原选段', await bars() === '6,7,8,9,10,11,12,13');
+await page.selectOption('#map-start', '17');
+await span(2);
+await page.waitForSelector('.map-cell.current');
+const mapLayout = await page.evaluate(() => {
+  const scroll = document.getElementById('map-scroll');
+  const cells = document.querySelectorAll('.map-cell');
+  return scroll.scrollHeight <= scroll.clientHeight && cells.length === 32 &&
+    cells[0].querySelectorAll('.t1 .down i').length === 2 && cells[12].querySelectorAll('.t0 .up i').length === 1 &&
+    cells[8].querySelector('.t0').textContent === '753' && cells[10].querySelector('.map-press').textContent === '左';
+});
+check('第 18、19 小节在笔记本上同屏显示，简谱高低音点与手别正确', mapLayout);
+await page.screenshot({ path: join(outDir, '11-beat-map.png') });
+await span('second');
+await page.click('#map-half-speed');
+check('后两拍独立播放，起始处数第三拍，半速', await page.evaluate(() => {
+  const { player, timeline } = window.__schwingt;
+  return timeline.startOffset === 2 && timeline.total === 2 && player.tempoFactor === .5 &&
+    document.querySelector('.map-count').textContent === '三';
+}));
+await page.click('#map-taps');
+await page.evaluate(() => {
+  const { piano } = window.__schwingt;
+  const tap = piano.tap.bind(piano);
+  window.taps = [];
+  piano.tap = (at, left) => { window.taps.push(left); tap(at, left); };
+});
+await page.click('.map-cell[data-beat="0"]');
+await page.waitForFunction(() => window.taps.length > 0);
+check('同一只手弹和弦只拍一下', await page.evaluate(() => window.taps.join(',') === 'false,true'));
+await page.click('.map-cell[data-beat="0.5"]');
+await page.waitForSelector('.map-cell.current[data-beat="0.5"]');
+check('点击定位到左手落键', await page.evaluate(() => window.taps.join(',') === 'false,true,true'));
+await page.click('#btn-sheet');
+check('切回五线谱时恢复钢琴音色', await page.isVisible('#score-host') && await page.evaluate(() => !window.__schwingt.player.taps));
+await page.click('#btn-map');
+await page.click('#btn-select');
+await page.keyboard.press('Escape');
+check('取消重选后保留合拍图和位置', await page.isVisible('.map-cell.current[data-beat="0.5"]'));
+await page.click('#map-full-speed');
+await page.click('#btn-start');
+if (await page.isVisible('#btn-countin.on')) await page.click('#btn-countin');
+await page.click('#map-play');
+await page.waitForFunction(() => Number(document.querySelector('.map-cell.current')?.dataset.beat) >= .5);
+check('切到原速后光标随拍桌声移动', await page.evaluate(() => {
+  const { player } = window.__schwingt;
+  return player.playing && player.tempoFactor === 1 && player.taps && window.taps.length > 3;
+}));
+await page.click('#map-play');
+await page.click('#map-piano');
+await page.click('#btn-start');
+await page.click('#btn-wait');
+await page.evaluate(() => {
+  const s = window.__schwingt;
+  const keys = [...s.wait.target.keys];
+  for (const k of keys) s.midi([0x90, k, 80]);
+  for (const k of keys) s.midi([0x80, k, 0]);
+});
+await page.waitForSelector('.map-cell.current[data-beat="0.5"]');
+check('后两拍等我弹，和弦按齐后光标到下一次落键', await page.evaluate(() => window.__schwingt.wait.index === 1));
+await page.click('#btn-region-clear');
+check('清除半小节选段后显示整首五线谱', !await page.isVisible('#beat-map') && await page.isVisible('#score-host') &&
+  await page.evaluate(() => window.__schwingt.timeline.total === 68 * 4));
 
 check('浏览器控制台没有报错', logs.filter((l) => !/AudioContext/.test(l)).length === 0, logs.slice(0, 6).join(' | '));
 

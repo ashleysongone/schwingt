@@ -83,7 +83,11 @@
           <select id="label-mode" aria-label="唱名方式"></select>
         </label>
         <button id="btn-lyrics" class="toggle" title="把歌词贴进来，按字对到旋律下面" hidden>歌词</button>
-        <div class="group">
+        <div id="view-mode" class="seg" role="group" aria-label="选段视图" hidden>
+          <button id="btn-sheet">五线谱</button>
+          <button id="btn-map">简谱合拍图</button>
+        </div>
+        <div id="score-zoom" class="group">
           <span class="group-label">谱面</span>
           <button id="btn-zoom-out" class="icon-btn" title="缩小">
             <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
@@ -97,6 +101,45 @@
 
       <div class="stage">
         <main id="score-host"></main>
+        <section id="beat-map" aria-label="简谱合拍图" hidden>
+          <div class="map-tools">
+            <div class="map-jump">
+              <button id="map-prev" aria-label="起点前移一小节" title="起点前移一小节">
+                <svg viewBox="0 0 24 24" class="icon small"><path d="M15 5l-7 7 7 7" /></svg>
+              </button>
+              <select id="map-start" aria-label="练习起始小节"></select>
+              <button id="map-next" aria-label="起点后移一小节" title="起点后移一小节">
+                <svg viewBox="0 0 24 24" class="icon small"><path d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+            <div class="seg" id="map-span" role="group" aria-label="每次练多少">
+              <button data-span="first">前半</button>
+              <button data-span="second">后半</button>
+              <button data-span="1">1 小节</button>
+              <button data-span="2">2 小节</button>
+              <button data-span="4">4 小节</button>
+              <button data-span="all">整段</button>
+            </div>
+            <div class="seg" id="map-sound" role="group" aria-label="合拍图声音">
+              <button id="map-piano">钢琴</button>
+              <button id="map-taps">拍桌子</button>
+            </div>
+          </div>
+          <div id="map-scroll"><div id="map-bars"></div></div>
+          <div class="map-foot">
+            <div class="map-legend">
+              <span><b>合</b> 双手同落</span>
+              <span><b>—</b> 按住</span>
+              <span><b>0</b> 休止</span>
+              <span><b>·</b> 不落新键</span>
+            </div>
+            <div class="group">
+              <button id="map-half-speed" class="toggle">半速</button>
+              <button id="map-full-speed" class="toggle">原速</button>
+              <button id="map-play" class="toggle on">播放</button>
+            </div>
+          </div>
+        </section>
         <div id="empty" class="empty" hidden>
           <p>还没有打开谱子</p>
           <button id="btn-empty-open" class="toggle on">打开曲库</button>

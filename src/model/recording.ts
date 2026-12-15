@@ -9,6 +9,7 @@ export interface PracticeContext {
     sha256?: string;
     /** 选段按谱子从 1 开始数，含两端。没有选段不代表弹了整首。 */
     bars?: [number, number];
+    half?: 'first' | 'second';
     section?: string;
     cursorBar: number;
     fifths: number;
@@ -50,7 +51,8 @@ export function rangeText(take: Take): string {
   const range = take.score?.bars;
   if (!range) return take.score ? '未选段' : '自由练习';
   const [a, b] = range;
-  return [take.score?.section, `第 ${a === b ? a : a + '–' + b} 小节`].filter(Boolean).join(' · ');
+  const half = take.score?.half;
+  return [take.score?.section, `第 ${a === b ? a : a + '–' + b} 小节`, half && (half === 'first' ? '前半' : '后半')].filter(Boolean).join(' · ');
 }
 
 export class Recording {

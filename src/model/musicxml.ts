@@ -268,6 +268,9 @@ export function parseMusicXml(input: string | Document): Score {
             let hasPedalEl = false;
             let metronomeBpm = 0;
             for (const dt of kids(el, 'direction-type')) {
+              const words = kid(dt, 'words');
+              const section = text(kid(dt, 'rehearsal')) || (words?.getAttribute('font-weight') === 'bold' && text(words));
+              if (section && !m.section) m.section = section;
               const ped = kid(dt, 'pedal');
               if (ped) {
                 hasPedalEl = true;
@@ -335,7 +338,10 @@ export function parseMusicXml(input: string | Document): Score {
   const first = measures[0];
   if (first.duration < first.nominal - 1e-6) first.implicit = true;
 
+  let section: string | undefined;
   for (const m of measures) {
+    if (m.section) section = m.section;
+    else if (section) m.section = section;
     m.tempos.sort((a, b) => a.offset - b.offset);
     m.pedals.sort((a, b) => a.offset - b.offset);
   }

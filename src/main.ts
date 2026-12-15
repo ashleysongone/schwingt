@@ -4,15 +4,17 @@ import { Player } from './audio/player';
 import { listScores, loadScoreFile, removeImported, saveImported, LibraryItem, ScoreFile } from './io/library';
 import { describeMidi, decodeMidi, MidiInput } from './io/midiInput';
 import { interpret, OpenedScore } from './io/open';
+import { practiceRegion, Span } from './model/beatMap';
 import { spell } from './model/fromMidi';
 import { withLabels } from './model/labels';
 import { addLyrics, lyricLength, lyricSlots, lyricTokens } from './model/lyrics';
 import { unroll } from './model/sequence';
 import { keyName, labelFor, LABEL_MODES, LabelMode } from './model/solfege';
-import { Timeline } from './model/timeline';
+import { Region, Timeline } from './model/timeline';
 import { Score } from './model/types';
 import { WaitSession, waitSteps } from './model/waitMode';
 import { clampBpm, Metronome } from './audio/metronome';
+import { BeatMapView } from './view/beatMap';
 import { ActiveKey, Keyboard } from './view/keyboard';
 import { showLabels } from './view/jianpu';
 import { ScoreView } from './view/scoreView';
@@ -190,7 +192,10 @@ let generated = false;
 /** 当前的谱子用得上多少个字的歌词；0 表示谱子里没标歌词位置 */
 let lyricRoom = 0;
 /** 选出来反复练的小节范围 */
-let region: { from: number; to: number } | undefined;
+let region: Region | undefined;
+let originalRegion: Region | undefined;
+let mapOn = false;
+let tapSound = false;
 /** 正在选段：还没点起点时 from 为空 */
 let selecting: { from?: number } | undefined;
 let orderMismatch = false;
@@ -291,6 +296,9 @@ async function showScore(opened: OpenedScore, id: string, file: ScoreFile, fallb
   if (lyricRoom) await fetchLyricsFile(id);
   updateLyricsButton();
   region = undefined;
+  originalRegion = undefined;
+  mapOn = tapSound = false;
+  player.taps = false;
   selecting = undefined;
   player.loop = false;
   player.muted.clear();
@@ -685,12 +693,12 @@ const practice = new Practice({
   },
   context: () => {
     const cursor = timeline?.locate(player.beat).measure ?? 0;
-    const section = region && sourceDoc?.querySelectorAll('part:first-of-type > measure')[region.from]
-      ?.querySelector('direction-type > words')?.textContent?.trim();
+    const section = region && score?.measures[region.from].section;
     return {
       score: score && currentId && timeline && scoreSource ? {
         ...scoreSource, id: currentId, title: score.title,
         bars: region ? [region.from + 1, region.to + 1] : undefined,
+        half: region?.half,
         section: section || undefined, cursorBar: cursor + 1, fifths: score.measures[cursor].fifths,
         bpm: timeline.bpmAt(player.beat),
       } : undefined,
@@ -709,6 +717,37 @@ const practice = new Practice({
 
 // ---------- 工具栏 ----------
 
+const map = new BeatMapView((start, span, resize) => {
+  if (!originalRegion || !score) return;
+  const r = practiceRegion(originalRegion, start, span, score.measures, resize);
+  if (span !== 'all' && typeof span === 'string' && !r.half) span = 1;
+  setRegion(r, span);
+}, (beat) => {
+  player.seek(beat);
+  if (!player.playing) void player.audition(beat);
+});
+
+function updateMap(): void {
+  const visible = !!region && mapOn && !selecting;
+  $('app').classList.toggle('in-map', visible);
+  $('beat-map').hidden = !visible;
+  scoreHost.inert = visible;
+  $('view-mode').hidden = !region || !!selecting;
+  $('score-zoom').hidden = visible;
+  $('btn-sheet').classList.toggle('on', !visible);
+  $('btn-map').classList.toggle('on', visible);
+  $('map-piano').classList.toggle('on', !tapSound);
+  $('map-taps').classList.toggle('on', tapSound);
+  $('map-play').textContent = player.playing ? '暂停' : player.loop ? '循环播放' : '播放';
+  const taps = visible && tapSound;
+  if (player.taps !== taps) {
+    player.taps = taps;
+    if (player.playing) player.seek(player.beat);
+    else piano.stopAll();
+  }
+  dirty = true;
+}
+
 function updateToolbar(): void {
   btnMetro.classList.toggle('on', player.metronome);
   btnCountIn.classList.toggle('on', player.countIn);
@@ -718,32 +757,48 @@ function updateToolbar(): void {
   btnMidi.classList.toggle('on', midiIn.connected && midiIn.devices.length > 0);
   regionChip.hidden = !region;
   if (region) {
-    regionText.textContent =
-      region.from === region.to
-        ? `第 ${measureNumber(region.from)} 小节`
-        : `第 ${measureNumber(region.from)}–${measureNumber(region.to)} 小节`;
+    const bars = region.from === region.to ? measureNumber(region.from) : `${measureNumber(region.from)}–${measureNumber(region.to)}`;
+    const half = region.half === 'first' ? ' · 前半' : region.half === 'second' ? ' · 后半' : '';
+    regionText.textContent = `第 ${bars} 小节` + half;
   }
-  dirty = true;
+  updateMap();
 }
 
 function setTempo(percent: number): void {
   const p = Math.min(120, Math.max(30, Math.round(percent / 5) * 5));
   settings.tempo = p;
   tempoInput.value = String(p);
+  $('map-half-speed').classList.toggle('on', p === 50);
+  $('map-full-speed').classList.toggle('on', p === 100);
   player.tempoFactor = p / 100;
   saveSettings();
   dirty = true;
 }
 
-function setRegion(r: { from: number; to: number } | undefined): void {
+function setRegion(r: Region | undefined, span?: Span): void {
   if (!score) return;
-  if (practice.active) return hint('请先结束并保存这次练习，再更改选段');
+  if (practice.active) {
+    if (region) ($('map-start') as HTMLSelectElement).value = String(region.from);
+    return hint('请先结束并保存这次练习，再更改选段');
+  }
   const keep = r ? r.from : timeline?.locate(player.beat).measure;
+  const resume = !!span && player.playing;
+  if (!span) {
+    originalRegion = r;
+    player.loop = !!r;
+  }
   region = r;
-  player.loop = !!r;
+  mapOn = !!r;
   rebuildTimeline(keep);
+  if (r && wait?.target) player.moveTo(wait.target.beat);
   view.setLoop(r?.from, r?.to);
+  if (r && originalRegion && timeline) {
+    const { from, to } = originalRegion;
+    const label = from === to ? measureNumber(from) : measureNumber(from) + '–' + measureNumber(to);
+    map.render(timeline, label, span ?? 'all');
+  }
   updateToolbar();
+  if (resume) void player.play();
 }
 
 function toggleSelecting(): void {
@@ -805,7 +860,11 @@ view.onTap = (measure, offset) => {
     hint('这一小节不在选中的段落里');
     return;
   }
-  const beat = start + Math.min(offset, score.measures[measure].duration);
+  if (region?.half && (offset < timeline.startOffset || offset >= timeline.startOffset + timeline.total)) {
+    hint('当前只练半小节，回到合拍图选“1 小节”可练整小节');
+    return;
+  }
+  const beat = start + Math.min(offset, score.measures[measure].duration) - timeline.startOffset;
   player.seek(beat);
   if (!player.playing) void player.audition(beat);
 };
@@ -867,13 +926,15 @@ function frame(): void {
 
   const loc = timeline.locate(beat);
   const m = score.measures[loc.measure];
-  view.place(loc.measure, loc.offset, m.duration, playing && count === 0);
+  const inMap = mapOn && !selecting;
+  if (inMap) map.place(beat);
+  else view.place(loc.measure, loc.offset, m.duration, playing && count === 0);
 
   const keys: ActiveKey[] = [];
   const sung = new Map<number, { midi: number; label: string }[]>();
   for (const tn of timeline.activeAt(beat)) {
     const n = tn.note;
-    const label = labelFor(n.step, n.alter, score.measures[n.measure].fifths, settings.labelMode, n.octave);
+    const label = labelFor(n.step, n.alter, score.measures[n.measure].fifths, inMap ? 'number' : settings.labelMode, n.octave);
     let list = sung.get(n.track);
     if (!list) sung.set(n.track, (list = []));
     list.push({ midi: n.midi, label });
@@ -895,6 +956,7 @@ function frame(): void {
     lastPlaying = playing;
     iconPlay.toggleAttribute('hidden', playing);
     iconPause.toggleAttribute('hidden', !playing);
+    $('map-play').textContent = playing ? '暂停' : player.loop ? '循环播放' : '播放';
   }
 
   const bpm = Math.round((timeline.bpmAt(beat) * settings.tempo) / 100);
@@ -902,7 +964,8 @@ function frame(): void {
   if (tempoText !== lastTempoText) tempoLabel.textContent = lastTempoText = tempoText;
 
   const where = m.implicit && loc.measure === 0 ? '弱起小节' : `第 ${m.number} 小节`;
-  const info = `${where} / 共 ${score.measures.length} 小节 · ${keyName(m.fifths, m.mode)} · ${m.beats}/${m.beatType} 拍`;
+  const context = inMap ? m.section : keyName(m.fifths, m.mode);
+  const info = [`${where} / 共 ${score.measures.length} 小节`, context, `${m.beats}/${m.beatType} 拍`].filter(Boolean).join(' · ');
   if (info !== lastInfo) infoEl.textContent = lastInfo = info;
 }
 
@@ -982,6 +1045,13 @@ function wire(): void {
     updateToolbar();
   });
   btnSelect.addEventListener('click', toggleSelecting);
+  $('btn-sheet').onclick = () => { mapOn = false; updateMap(); };
+  $('btn-map').onclick = () => { mapOn = true; updateMap(); };
+  $('map-piano').onclick = () => { tapSound = false; updateMap(); };
+  $('map-taps').onclick = () => { tapSound = true; updateMap(); };
+  $('map-half-speed').onclick = () => setTempo(50);
+  $('map-full-speed').onclick = () => setTempo(100);
+  $('map-play').onclick = () => player.toggle();
   $('btn-region-clear').addEventListener('click', () => setRegion(undefined));
   btnLoop.addEventListener('click', () => {
     player.loop = !player.loop;

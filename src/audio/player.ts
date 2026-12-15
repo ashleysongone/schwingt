@@ -29,6 +29,7 @@ export class Player {
   loop = false;
   countIn = true;
   metronome = false;
+  taps = false;
   /** 静音的谱表（这只手由我自己弹） */
   readonly muted = new Set<number>();
   /** 播放、暂停、结束、位置跳转时通知界面 */
@@ -157,7 +158,7 @@ export class Player {
       if (n.start >= to - EPS) break;
       if (n.note.grace || this.muted.has(n.note.track)) continue;
       const dur = (tl.secAt(n.soundEnd) - tl.secAt(n.start)) / this.factor;
-      this.piano.play(n.note.midi, t0 + (tl.secAt(n.start) - s0) / this.factor, Math.min(dur, 4), this.velocity(n.note));
+      this.sound(tl, i, t0 + (tl.secAt(n.start) - s0) / this.factor, Math.min(dur, 4));
     }
   }
 
@@ -173,8 +174,22 @@ export class Player {
       if (n.start > beat + EPS) break;
       if (this.muted.has(n.note.track)) continue;
       const dur = (tl.secAt(n.end) - tl.secAt(n.start)) / this.factor;
-      this.piano.play(n.note.midi, t, Math.min(dur, 1.6), this.velocity(n.note));
+      this.sound(tl, i, t, Math.min(dur, 1.6));
     }
+  }
+
+  private sound(tl: Timeline, index: number, when: number, duration: number): void {
+    const n = tl.notes[index];
+    if (!this.taps) {
+      this.piano.play(n.note.midi, when, duration, this.velocity(n.note));
+      return;
+    }
+    if (n.note.grace) return;
+    // 同一只手、同一时刻的和弦只敲一下。
+    for (let i = index - 1; i >= 0 && tl.notes[i].start >= n.start - EPS; i--) {
+      if (!tl.notes[i].note.grace && tl.notes[i].note.track === n.note.track) return;
+    }
+    this.piano.tap(when, n.note.track === 1);
   }
 
   /** 右手比左手响一点，让旋律突出；谱子带力度信息时在这个基础上加减 */
@@ -231,10 +246,11 @@ export class Player {
     const horizon = Math.min(tl.beatAt(a.sec + (now + LOOKAHEAD - a.time) * f), tl.total);
 
     while (this.nextNote < tl.notes.length && tl.notes[this.nextNote].start < horizon) {
-      const n = tl.notes[this.nextNote++];
+      const index = this.nextNote++;
+      const n = tl.notes[index];
       if (this.muted.has(n.note.track)) continue;
       const dur = (tl.secAt(n.soundEnd) - tl.secAt(n.start)) / f;
-      this.piano.play(n.note.midi, timeOf(n.start), dur, this.velocity(n.note));
+      this.sound(tl, index, timeOf(n.start), dur);
     }
     while (this.nextClick < tl.clicks.length && tl.clicks[this.nextClick].beat < horizon) {
       const c = tl.clicks[this.nextClick++];

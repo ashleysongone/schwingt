@@ -26,6 +26,8 @@ export interface Measure {
   index: number;
   /** 谱面上印的小节号 */
   number: string;
+  /** 谱面最近的段落标记，例如主歌、导歌、副歌 */
+  section?: string;
   /** 实际长度，单位是四分音符 */
   duration: number;
   /** 按拍号算的长度 */

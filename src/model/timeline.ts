@@ -13,6 +13,19 @@ export interface Segment {
   dur: number;
 }
 
+export interface Region {
+  from: number;
+  to: number;
+  half?: 'first' | 'second';
+}
+
+/** 在完整拍之间拆分一小节，弱起或不足两拍的段落不拆。 */
+export function splitPoint(m: Measure): number | undefined {
+  const length = clickLength(m);
+  const cut = Math.ceil(m.duration / length / 2 - EPS) * length;
+  return !m.implicit && cut < m.duration - EPS ? cut : undefined;
+}
+
 export interface TimedNote {
   note: NoteEvent;
   start: number;
@@ -50,6 +63,8 @@ export function clickLength(m: Measure): number {
 }
 
 export class Timeline {
+  /** 单练后半小节时，时间线的 0 对应原小节的这个位置。 */
+  startOffset = 0;
   segments: Segment[] = [];
   total = 0;
   notes: TimedNote[] = [];
@@ -63,7 +78,7 @@ export class Timeline {
   constructor(
     readonly score: Score,
     /** 只演奏这一段小节（含两端），不展开反复；不传则演奏全曲 */
-    readonly region?: { from: number; to: number },
+    readonly region?: Region,
   ) {
     this.build();
   }
@@ -82,7 +97,17 @@ export class Timeline {
 
     let beat = 0;
     for (const index of order) {
-      const dur = measures[index].duration;
+      let dur = measures[index].duration;
+      if (order.length === 1 && this.region?.half) {
+        const cut = splitPoint(measures[index]);
+        if (cut !== undefined) {
+          if (this.region.half === 'first') dur = cut;
+          else {
+            this.startOffset = cut;
+            dur -= cut;
+          }
+        }
+      }
       this.segments.push({ measure: index, start: beat, dur });
       beat += dur;
     }
@@ -111,13 +136,15 @@ export class Timeline {
     this.segments.forEach((seg, k) => {
       const m = measures[seg.measure];
       if (k === 0 || order[k - 1] !== seg.measure - 1) pushTempo(seg.start, tempoAtStart[seg.measure]);
-      for (const t of m.tempos) pushTempo(seg.start + Math.min(t.offset, seg.dur), t.bpm);
-      for (const p of m.pedals) pedalEvents.push({ beat: seg.start + Math.min(p.offset, seg.dur), type: p.type });
+      const local = (offset: number) => seg.start + Math.min(Math.max(0, offset - this.startOffset), seg.dur);
+      for (const t of m.tempos) pushTempo(local(t.offset), t.bpm);
+      for (const p of m.pedals) pedalEvents.push({ beat: local(p.offset), type: p.type });
 
       const list = byMeasure[seg.measure];
       for (let i = 0; i < list.length; i++) {
         const n = list[i];
-        let start = seg.start + n.start;
+        let start = seg.start + n.start - this.startOffset;
+        if (this.region?.half && (start < -EPS || start >= seg.start + seg.dur - EPS)) continue;
         if (n.grace) {
           // 连续的装饰音依次排在主音之前
           let after = 0;
@@ -142,7 +169,7 @@ export class Timeline {
         for (const p of pts.reverse()) this.clicks.push({ beat: seg.start + p, accent: false });
       } else {
         for (let j = 0; j * len < seg.dur - EPS; j++) {
-          this.clicks.push({ beat: seg.start + j * len, accent: j === 0 });
+          this.clicks.push({ beat: seg.start + j * len, accent: j === 0 && this.startOffset === 0 });
         }
       }
     });
@@ -243,7 +270,7 @@ export class Timeline {
     const seg = this.segments[i];
     return {
       measure: seg.measure,
-      offset: Math.min(Math.max(0, beat - seg.start), seg.dur),
+      offset: this.startOffset + Math.min(Math.max(0, beat - seg.start), seg.dur),
       segment: i,
     };
   }
