@@ -26,14 +26,14 @@ const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const noteName = (midi: number): string => NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
 
 /** 把一条消息写成人看得懂的一行，调试面板用 */
-export function describeMidi(data: ArrayLike<number>): string {
+export function describeMidi(data: ArrayLike<number>, pitchName = noteName): string {
   const hex = Array.from(data, (v) => v.toString(16).padStart(2, '0').toUpperCase()).join(' ');
   const e = decodeMidi(data);
   const text =
     e.kind === 'on'
-      ? `按下 ${noteName(e.midi)}，力度 ${e.velocity}`
+      ? `按下 ${pitchName(e.midi)}，力度 ${e.velocity}`
       : e.kind === 'off'
-        ? `松开 ${noteName(e.midi)}`
+        ? `松开 ${pitchName(e.midi)}`
         : e.kind === 'pedal'
           ? `延音踏板 ${e.value}${e.value === 0 ? '（抬起）' : e.value === 127 ? '（踩到底）' : ''}`
           : '其他消息';
@@ -44,7 +44,7 @@ export class MidiInput {
   /** 浏览器有没有 Web MIDI */
   readonly supported = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
   /** 收到一条消息（时钟之类的杂音已经滤掉） */
-  onMessage?: (data: Uint8Array, device: string) => void;
+  onMessage?: (data: Uint8Array, device: string, time: number, portId: string) => void;
   /** 设备接上或拔掉 */
   onDevices?: () => void;
   private access?: MIDIAccess;
@@ -53,13 +53,16 @@ export class MidiInput {
     return !!this.access;
   }
 
-  /** 现在接着的输入设备的名字 */
-  get devices(): string[] {
-    const out: string[] = [];
+  get inputs(): MIDIInput[] {
+    const out: MIDIInput[] = [];
     this.access?.inputs.forEach((input) => {
-      if (input.state === 'connected') out.push(input.name || '没有名字的设备');
+      if (input.state === 'connected') out.push(input);
     });
     return out;
+  }
+
+  get devices(): string[] {
+    return this.inputs.map((input) => input.name || '没有名字的设备');
   }
 
   /** 以前已经点过“允许”：这时可以不打扰人，直接连上 */
@@ -93,7 +96,7 @@ export class MidiInput {
       input.onmidimessage = (e) => {
         const data = e.data;
         if (!data || decodeMidi(data).kind === 'noise') return;
-        this.onMessage?.(data, input.name || '');
+        this.onMessage?.(data, input.name || '', e.timeStamp, input.id);
       };
     });
   }

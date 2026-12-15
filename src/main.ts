@@ -4,6 +4,7 @@ import { Player } from './audio/player';
 import { listScores, loadScoreFile, removeImported, saveImported, LibraryItem, ScoreFile } from './io/library';
 import { describeMidi, decodeMidi, MidiInput } from './io/midiInput';
 import { interpret, OpenedScore } from './io/open';
+import { spell } from './model/fromMidi';
 import { withLabels } from './model/labels';
 import { addLyrics, lyricLength, lyricSlots, lyricTokens } from './model/lyrics';
 import { unroll } from './model/sequence';
@@ -15,6 +16,7 @@ import { clampBpm, Metronome } from './audio/metronome';
 import { ActiveKey, Keyboard } from './view/keyboard';
 import { showLabels } from './view/jianpu';
 import { ScoreView } from './view/scoreView';
+import { Practice } from './view/practice';
 
 // ---------- 设置 ----------
 
@@ -182,6 +184,7 @@ let sourceDoc: Document | undefined;
 let score: Score | undefined;
 let timeline: Timeline | undefined;
 let currentId: string | undefined;
+let scoreSource: { file: string; sha256?: string } | undefined;
 /** 当前的五线谱是从 MIDI 自动转出来的 */
 let generated = false;
 /** 当前的谱子用得上多少个字的歌词；0 表示谱子里没标歌词位置 */
@@ -272,11 +275,13 @@ function rebuildTimeline(keepMeasure?: number): void {
   resetWait();
 }
 
-async function showScore(opened: OpenedScore, id: string, fallbackTitle = ''): Promise<void> {
+async function showScore(opened: OpenedScore, id: string, file: ScoreFile, fallbackTitle = ''): Promise<void> {
   const parsed = opened.score;
   if (!parsed.notes.length) throw new Error('谱子里没有音符');
   if (!parsed.title) parsed.title = fallbackTitle || '未命名';
 
+  const digest = await crypto.subtle?.digest('SHA-256', file.data);
+  scoreSource = { file: file.name, sha256: digest && Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('') };
   player.setTimeline(undefined);
   sourceDoc = opened.doc;
   score = parsed;
@@ -323,7 +328,7 @@ async function openScore(id: string, fallbackTitle = '', composer = ''): Promise
   try {
     await withBusy('正在打开谱子…', async () => {
       const file = await loadScoreFile(id);
-      await showScore(interpret(file.data, file.name, { title: fallbackTitle, composer }), id, fallbackTitle);
+      await showScore(interpret(file.data, file.name, { title: fallbackTitle, composer }), id, file, fallbackTitle);
     });
   } catch (err) {
     console.error(err);
@@ -333,6 +338,7 @@ async function openScore(id: string, fallbackTitle = '', composer = ''): Promise
 }
 
 async function importFile(file: File): Promise<void> {
+  if (practice.active) return hint('请先结束并保存这次练习，再换谱子');
   try {
     await withBusy('正在导入…', async () => {
       const scoreFile: ScoreFile = { name: file.name, data: await file.arrayBuffer() };
@@ -345,7 +351,7 @@ async function importFile(file: File): Promise<void> {
         console.info('存不进本地曲库，这次只临时打开', err);
       }
       if (libraryDialog.open) libraryDialog.close();
-      await showScore(opened, id, title);
+      await showScore(opened, id, scoreFile, title);
     });
   } catch (err) {
     console.error(err);
@@ -556,8 +562,12 @@ function noteOff(midi: number): void {
   refreshWait();
 }
 
-function onMidiMessage(data: Uint8Array, _device: string): void {
-  midiLines.push(describeMidi(data));
+function onMidiMessage(data: Uint8Array): void {
+  const fifths = score && timeline ? score.measures[timeline.locate(player.beat).measure].fifths : 0;
+  midiLines.push(describeMidi(data, settings.labelMode === 'number' ? (key) => {
+    const n = spell(key, fifths);
+    return labelFor(n.step, n.alter, fifths, 'number', n.octave);
+  } : undefined));
   if (midiLines.length > 60) midiLines.shift();
   const e = decodeMidi(data);
   if (e.kind === 'on') noteOn(e.midi);
@@ -565,8 +575,15 @@ function onMidiMessage(data: Uint8Array, _device: string): void {
   if (midiDialog.open) updateMidiDialog();
 }
 
-midiIn.onMessage = onMidiMessage;
+midiIn.onMessage = (data, _name, time, id) => {
+  practice.receive(data, time, id);
+  onMidiMessage(data);
+};
 midiIn.onDevices = () => {
+  practice.devicesChanged();
+  if (!midiIn.inputs.length) {
+    for (const key of heldKeys.keys()) noteOff(key);
+  }
   updateToolbar();
   if (midiDialog.open) updateMidiDialog();
 };
@@ -657,6 +674,39 @@ function showSolo(): void {
   if (!soloDialog.open) soloDialog.showModal();
 }
 
+const practice = new Practice({
+  midi: midiIn,
+  piano,
+  hint,
+  clearHint,
+  beforeRecord: () => {
+    if (!busyEl.hidden) throw new Error('请等谱子打开后再开始记录');
+    if (selecting) throw new Error('请先选好练习段落，或按 Esc 退出选段');
+  },
+  context: () => {
+    const cursor = timeline?.locate(player.beat).measure ?? 0;
+    const section = region && sourceDoc?.querySelectorAll('part:first-of-type > measure')[region.from]
+      ?.querySelector('direction-type > words')?.textContent?.trim();
+    return {
+      score: score && currentId && timeline && scoreSource ? {
+        ...scoreSource, id: currentId, title: score.title,
+        bars: region ? [region.from + 1, region.to + 1] : undefined,
+        section: section || undefined, cursorBar: cursor + 1, fifths: score.measures[cursor].fifths,
+        bpm: timeline.bpmAt(player.beat),
+      } : undefined,
+      tempoPercent: settings.tempo,
+      manualTracks: score?.tracks.filter((t) => player.muted.has(t.index)).map((t) => t.name) ?? [],
+      wait: waitOn, loop: player.loop, metronome: player.metronome, soloBpm: solo.running ? solo.bpm : undefined,
+    };
+  },
+  beforeReplay: () => {
+    player.pause();
+    solo.stop();
+    updateSolo();
+    piano.stopAll();
+  },
+});
+
 // ---------- 工具栏 ----------
 
 function updateToolbar(): void {
@@ -687,6 +737,7 @@ function setTempo(percent: number): void {
 
 function setRegion(r: { from: number; to: number } | undefined): void {
   if (!score) return;
+  if (practice.active) return hint('请先结束并保存这次练习，再更改选段');
   const keep = r ? r.from : timeline?.locate(player.beat).measure;
   region = r;
   player.loop = !!r;
@@ -697,6 +748,7 @@ function setRegion(r: { from: number; to: number } | undefined): void {
 
 function toggleSelecting(): void {
   if (!score) return;
+  if (practice.active && !selecting) return hint('请先结束并保存这次练习，再更改选段');
   if (selecting) {
     selecting = undefined;
     view.setLoop(region?.from, region?.to);
@@ -789,6 +841,7 @@ async function refreshLibrary(): Promise<LibraryItem[]> {
 }
 
 async function showLibrary(): Promise<void> {
+  if (practice.active) return hint('请先结束并保存这次练习，再换谱子');
   await refreshLibrary();
   if (!libraryDialog.open) libraryDialog.showModal();
 }
@@ -978,10 +1031,11 @@ function wire(): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (libraryDialog.open || lyricsDialog.open || midiDialog.open || soloDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = (e.target as HTMLElement).tagName;
-    if (tag === 'SELECT' || tag === 'INPUT') {
-      if (e.code !== 'Space') return;
+    if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'SELECT' || target.tagName === 'INPUT') {
+      const recordShortcut = e.code === 'KeyR' && target.matches('input[type="range"]');
+      if (e.code !== 'Space' && !recordShortcut) return;
     }
     switch (e.code) {
       case 'Space':
@@ -1012,6 +1066,9 @@ function wire(): void {
         break;
       case 'KeyW':
         btnWait.click();
+        break;
+      case 'KeyR':
+        if (!e.repeat) $('btn-record').click();
         break;
       case 'Escape':
         if (selecting) toggleSelecting();
@@ -1120,7 +1177,7 @@ Object.assign(window, {
     },
     solo,
     /** 假装琴发来一条 MIDI 消息 */
-    midi: (bytes: number[]) => onMidiMessage(new Uint8Array(bytes), '测试'),
+    midi: (bytes: number[]) => onMidiMessage(new Uint8Array(bytes)),
   },
 });
 

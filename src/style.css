@@ -164,6 +164,158 @@ button {
   color: var(--panel);
 }
 
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* 练习记录 */
+.practice-tools {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#btn-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  border-color: #d8a69c;
+  color: #a12e20;
+}
+
+.record-dot {
+  width: 10px;
+  height: 10px;
+  background: #c3372c;
+  border-radius: 50%;
+}
+
+#btn-record[aria-pressed='true'] {
+  color: white;
+  background: #ac3228;
+  border-color: #ac3228;
+}
+
+#btn-record[aria-pressed='true'] .record-dot {
+  border-radius: 2px;
+  background: currentColor;
+}
+
+#record-time {
+  color: #a12e20;
+  font-size: 13px;
+  min-width: 96px;
+}
+
+.practice-tools:has(#btn-record[aria-pressed='true']) #btn-history {
+  display: none;
+}
+
+#history {
+  width: min(94vw, 620px);
+  font-size: 14px;
+}
+
+.history-tools,
+.take-head,
+.take-actions,
+.take-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.history-tools {
+  padding: 0 20px 12px;
+  font-size: 13px;
+}
+
+#history-folder {
+  margin-left: auto;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#history .toggle,
+.take-actions select {
+  height: 34px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+
+.take-actions select {
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+#history-notice,
+#btn-history.pending,
+.take-head [aria-pressed='true'] {
+  background: #fff0ce;
+  color: #805013;
+}
+
+#history-notice {
+  padding: 8px 20px;
+  font-size: 13px;
+}
+
+#history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 52dvh;
+  overflow-y: auto;
+}
+
+#history-list li {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.history-empty {
+  text-align: center;
+  color: var(--muted);
+  line-height: 2;
+}
+
+.take-head strong {
+  flex: 1;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+#history-list small {
+  display: block;
+  font-size: 13px;
+  color: #706655;
+  margin: 2px 0 10px;
+  line-height: 1.65;
+}
+
+.take-progress {
+  margin-top: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.take-progress input {
+  min-width: 90px;
+  flex: 1;
+  accent-color: var(--ink);
+}
+
+.take-progress strong {
+  min-width: 6em;
+  color: #205aa2;
+  font-size: 17px;
+}
+
 .tempo input[type='range'] {
   width: clamp(90px, 14vw, 190px);
   accent-color: var(--ink);
