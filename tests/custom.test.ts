@@ -9,7 +9,7 @@ import type { NoteEvent } from '../src/model/types';
 // scripts/make-custom-fanfangxiang.mjs 生成的谱子：改了编配之后，这里守住几条不该变的性质
 const xml = readFileSync(resolve(__dirname, '../public/scores/fanfangxiang-de-zhong-custom.musicxml'), 'utf8');
 
-describe('反方向的钟 专属编配', () => {
+describe('反方向的钟（cc）', () => {
   const score = parseMusicXml(xml);
   const right = score.notes.filter((n) => n.track === 0);
   const left = score.notes.filter((n) => n.track === 1);

@@ -243,7 +243,7 @@ await page.click('#btn-library-close');
 for (const [title, slug] of [
   ['晴天', 'qingtian'],
   ['The Truth That You Leave', 'truth'],
-  ['反方向的钟（专属编配）', 'fanfangxiang-custom'],
+  ['反方向的钟（cc）', 'fanfangxiang-custom'],
   ['夜间巡航 × 爱乐之城 × 诀别书（串烧）', 'medley'],
   ['归航 · 钢琴独奏（夜间巡航 × 爱乐之城 × 诀别书）', 'medley-solo'],
 ]) {
@@ -285,7 +285,7 @@ for (const [title, slug] of [
 
 // ---------- 歌词 ----------
 // 谱子里标了歌词位置的曲子才有“歌词”按钮；这里贴一串占位的字，看它们有没有写到旋律下面
-await openFromLibrary('反方向的钟（专属编配）');
+await openFromLibrary('反方向的钟（cc）');
 const countWords = () => page.evaluate(() => Array.from(document.querySelectorAll('#score-host svg text')).filter((t) => t.textContent.trim() === '啦').length);
 check('标了歌词位置的谱子有“歌词”按钮', await page.isVisible('#btn-lyrics'));
 await page.click('#btn-lyrics');

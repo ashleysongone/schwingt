@@ -62,7 +62,7 @@ export class Player {
   set tempoFactor(f: number) {
     if (this.playing) {
       // 以当前时刻为新的基准，之后按新速度走
-      const now = this.piano.ctx.currentTime;
+      const now = this.piano.now;
       this.anchor = { ...this.anchor, sec: this.anchor.sec + (now - this.anchor.time) * this.factor, time: now };
     }
     this.factor = f;
@@ -73,8 +73,7 @@ export class Player {
     const tl = this.timeline;
     if (!tl) return 0;
     if (!this.playing) return this.pos;
-    const ctx = this.piano.ctx;
-    const now = ctx.currentTime - (ctx.outputLatency || 0);
+    const now = this.piano.audibleTime;
     const a = this.prev && now < this.prev.until ? this.prev.anchor : this.anchor;
     const b = tl.beatAt(a.sec + (now - a.time) * this.factor);
     return Math.min(Math.max(b, a.startBeat), tl.total);
@@ -84,7 +83,7 @@ export class Player {
   get countInBeat(): number {
     const p = this.preroll;
     if (!this.playing || !p) return 0;
-    const now = this.piano.ctx.currentTime - (this.piano.ctx.outputLatency || 0);
+    const now = this.piano.audibleTime;
     if (this.prev && now < this.prev.until) return 0;
     const k = Math.floor((now - p.t0) / p.interval);
     if (k < 0 || k >= p.count) return 0;
@@ -97,7 +96,7 @@ export class Player {
     await this.piano.resume();
     if (this.pos >= tl.total - EPS) this.pos = 0;
     this.playing = true;
-    this.begin(this.piano.ctx.currentTime + 0.06, this.pos, this.countIn);
+    this.begin(this.piano.now + 0.06, this.pos, this.countIn);
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
     this.tick();
     this.onChange?.();
@@ -124,7 +123,7 @@ export class Player {
     this.pos = Math.min(Math.max(0, beat), tl.total);
     if (was) {
       this.playing = true;
-      this.begin(this.piano.ctx.currentTime + 0.04, this.pos, false);
+      this.begin(this.piano.now + 0.04, this.pos, false);
       this.timer = window.setInterval(() => this.tick(), TICK_MS);
       this.tick();
     }
@@ -151,7 +150,7 @@ export class Player {
     const tl = this.timeline;
     if (!tl || this.playing) return;
     void this.piano.resume();
-    const t0 = this.piano.ctx.currentTime + 0.02;
+    const t0 = this.piano.now + 0.02;
     const s0 = tl.secAt(from);
     for (let i = tl.firstNoteAt(from); i < tl.notes.length; i++) {
       const n = tl.notes[i];
@@ -168,7 +167,7 @@ export class Player {
     if (!tl) return;
     await this.piano.resume();
     this.piano.stopAll();
-    const t = this.piano.ctx.currentTime + 0.02;
+    const t = this.piano.now + 0.02;
     for (let i = tl.firstNoteAt(beat); i < tl.notes.length; i++) {
       const n = tl.notes[i];
       if (n.start > beat + EPS) break;
@@ -229,7 +228,7 @@ export class Player {
   private tick(): void {
     const tl = this.timeline;
     if (!tl || !this.playing) return;
-    const now = this.piano.ctx.currentTime;
+    const now = this.piano.now;
     if (this.prev && now >= this.prev.until) this.prev = undefined;
     if (this.endTime !== undefined) {
       if (now >= this.endTime) {

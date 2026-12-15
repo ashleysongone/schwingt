@@ -48,7 +48,10 @@ try {
   }
   await page.goto(url.href);
   await page.waitForSelector('.map-cell.current');
+  assert.equal(await page.isVisible('#keyboard'), false);
   await checkLayout('合拍图');
+  await page.click('#btn-keys');
+  assert.equal(await page.isVisible('#keyboard'), true);
   for (const [width, height] of [[844, 390], [780, 360]]) {
     await page.setViewportSize({ width, height });
     assert.ok(await page.locator('#map-scroll').evaluate((el) => el.clientHeight >= 180));
@@ -57,8 +60,10 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#btn-keys');
   await page.waitForTimeout(550);
   await page.click('#btn-sheet');
+  assert.equal(await page.isVisible('#keyboard'), true);
   await page.waitForFunction(() => {
     const box = document.querySelector('#score-host').getBoundingClientRect();
     const cursor = document.querySelector('.cursor').getBoundingClientRect();

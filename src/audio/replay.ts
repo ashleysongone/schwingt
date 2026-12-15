@@ -39,14 +39,14 @@ export class Replay {
   seek(ms: number): void {
     if (this.timer === undefined) return;
     this.piano.stopAll();
-    this.origin = this.piano.ctx.currentTime + 0.04 - ms / 1000;
+    this.origin = this.piano.now + 0.04 - ms / 1000;
     this.next = 0;
     while (this.next < this.notes.length && this.notes[this.next].start < ms) this.next++;
     this.tick();
   }
 
   private tick(): void {
-    const now = Math.max(0, (this.piano.ctx.currentTime - this.origin) * 1000);
+    const now = Math.max(0, (this.piano.now - this.origin) * 1000);
     while (this.next < this.notes.length && this.notes[this.next].start <= now + 180) {
       const n = this.notes[this.next++];
       this.piano.play(n.key, this.origin + n.start / 1000, (n.end - n.start) / 1000, n.velocity / 127);

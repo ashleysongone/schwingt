@@ -35,6 +35,9 @@ interface Settings {
   /** 关掉唱名的谱表 */
   labelsOff: number[];
   zoom: number;
+  /** 五线谱和合拍图各自记住是否展开琴键，未设置时用本机默认值。 */
+  sheetKeys?: boolean;
+  mapKeys?: boolean;
   lastScore?: string;
 }
 
@@ -61,6 +64,7 @@ function loadSettings(): Settings {
 }
 
 const settings = loadSettings();
+const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
 
 function saveSettings(): void {
   try {
@@ -134,6 +138,9 @@ const hintEl = $('hint');
 const busyEl = $('busy');
 const busyText = $('busy-text');
 const singEl = $('sing');
+const btnKeys = $('btn-keys');
+const keysEl = $('keyboard');
+const btnFocus = $('map-focus');
 const infoEl = $('info');
 const handsEl = $('hands');
 const titleEl = $('song-title');
@@ -175,8 +182,8 @@ const midiLog = $('midi-log');
 const piano = new Piano();
 const player = new Player(piano);
 const view = new ScoreView(scoreHost);
-const keyboard = new Keyboard($('keyboard'), (midi) => {
-  void piano.resume().then(() => piano.play(midi, piano.ctx.currentTime, 0.7, 0.8));
+const keyboard = new Keyboard(keysEl, (midi) => {
+  void piano.resume().then(() => piano.play(midi, piano.now, 0.7, 0.8));
   // 点屏幕上的键也算弹了一下，没接琴时可以这样试等待模式
   noteOn(midi);
   window.setTimeout(() => noteOff(midi), 160);
@@ -197,6 +204,8 @@ let region: Region | undefined;
 let originalRegion: Region | undefined;
 let mapOn = false;
 let tapSound = false;
+let mapFocused = false;
+let waitKeys: boolean | undefined;
 /** 正在选段：还没点起点时 from 为空 */
 let selecting: { from?: number } | undefined;
 let orderMismatch = false;
@@ -299,6 +308,8 @@ async function showScore(opened: OpenedScore, id: string, file: ScoreFile, fallb
   region = undefined;
   originalRegion = undefined;
   mapOn = tapSound = false;
+  mapFocused = false;
+  waitKeys = undefined;
   player.taps = false;
   selecting = undefined;
   player.loop = false;
@@ -403,6 +414,7 @@ function buildHands(): void {
 
     handUi.set(t.index, { auto, me, label, sing, syllable });
   }
+  singEl.insertBefore(btnKeys, singEl.querySelector('.sing-hand.t0'));
   singEl.append(waitStatus, singStatus);
   updateHands();
 }
@@ -513,6 +525,8 @@ function refreshWait(): void {
 function toggleWait(): void {
   if (!score || !timeline) return;
   waitOn = !waitOn;
+  // 没有接琴时允许直接在屏幕上试弹，退出等待后恢复原来的显示偏好。
+  waitKeys = waitOn && !midiIn.devices.length ? true : undefined;
   if (waitOn) {
     if (selecting) toggleSelecting();
     player.pause();
@@ -642,7 +656,7 @@ function showMidi(): void {
 
 // ---------- 单独的节拍器 ----------
 
-const solo = new Metronome({ now: () => piano.ctx.currentTime, click: (when, accent) => piano.click(when, accent, true) });
+const solo = new Metronome({ now: () => piano.now, click: (when, accent) => piano.click(when, accent, true) });
 solo.onBeat = (k) => {
   soloDots.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('now', i === k));
 };
@@ -699,6 +713,7 @@ const practice = new Practice({
   beforeRecord: () => {
     if (!busyEl.hidden) throw new Error('请等谱子打开后再开始记录');
     if (selecting) throw new Error('请先选好练习段落，或按 Esc 退出选段');
+    if (mapFocused) toggleFocus();
   },
   context: () => {
     const cursor = timeline?.locate(player.beat).measure ?? 0;
@@ -726,6 +741,30 @@ const practice = new Practice({
 
 // ---------- 工具栏 ----------
 
+function showPianoKeys(): void {
+  const visible = waitKeys ?? (mapOn ? settings.mapKeys ?? false : settings.sheetKeys ?? !touchDevice);
+  keysEl.hidden = !visible;
+  btnKeys.setAttribute('aria-expanded', String(visible));
+  $('keys-label').textContent = visible ? '收起琴键' : '展开琴键';
+}
+
+function togglePianoKeys(): void {
+  const show = Boolean(keysEl.hidden);
+  if (waitKeys !== undefined) waitKeys = show;
+  else {
+    if (mapOn) settings.mapKeys = show;
+    else settings.sheetKeys = show;
+    saveSettings();
+  }
+  showPianoKeys();
+}
+
+function toggleFocus(): void {
+  if (!mapOn || selecting) return;
+  mapFocused = !mapFocused;
+  updateMap();
+}
+
 const map = new BeatMapView((start, span, resize) => {
   if (!originalRegion || !score) return;
   const r = practiceRegion(originalRegion, start, span, score.measures, resize);
@@ -738,8 +777,14 @@ const map = new BeatMapView((start, span, resize) => {
 
 function updateMap(): void {
   const visible = !!region && mapOn && !selecting;
+  if (!visible || practice.active) mapFocused = false;
   if (!visible && scoreHost.inert) view.revealCursor();
   $('app').classList.toggle('in-map', visible);
+  $('app').classList.toggle('map-focused', mapFocused);
+  btnFocus.setAttribute('aria-pressed', String(mapFocused));
+  btnFocus.title = mapFocused ? '显示顶部工具' : '收起顶部工具，留出练习空间';
+  btnFocus.querySelector('span')!.textContent = mapFocused ? '退出专注' : '专注练习';
+  showPianoKeys();
   $('beat-map').hidden = !visible;
   scoreHost.inert = visible;
   $('view-mode').hidden = !region || !!selecting;
@@ -1036,6 +1081,8 @@ player.onChange = () => {
 };
 
 function wire(): void {
+  btnKeys.onclick = togglePianoKeys;
+  btnFocus.onclick = toggleFocus;
   $('btn-library').addEventListener('click', () => void showLibrary());
   $('btn-empty-open').addEventListener('click', () => void showLibrary());
   $('btn-library-close').addEventListener('click', () => libraryDialog.close());
@@ -1178,11 +1225,18 @@ function wire(): void {
         break;
       case 'Escape':
         if (selecting) toggleSelecting();
+        else if (mapFocused) toggleFocus();
         break;
     }
   });
 
   let resizeTimer: number | undefined;
+  // 琴键、专注模式或 iPad 分屏都会改变可用高度。重新检查光标，避免被工具条遮挡。
+  new ResizeObserver(() => {
+    if (mapOn && !selecting) map.revealCurrent();
+    else if (!selecting) view.revealCursor();
+    dirty = true;
+  }).observe(scoreHost.parentElement!);
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
@@ -1218,6 +1272,11 @@ function wire(): void {
 }
 
 async function init(): Promise<void> {
+  $('app').classList.toggle('touch-device', touchDevice);
+  if (touchDevice && !midiIn.supported) {
+    btnMidi.hidden = true;
+    $('btn-record').hidden = true;
+  }
   mountIcons();
   player.metronome = settings.metronome;
   solo.bpm = clampBpm(settings.soloBpm);
@@ -1236,7 +1295,7 @@ async function init(): Promise<void> {
       singStatus.textContent = done < total ? `钢琴音色加载中 ${done}/${total}` : '';
     })
     .then(() => {
-      singStatus.textContent = piano.loaded ? '' : '钢琴音色没加载成功，暂时用合成音';
+      singStatus.textContent = !piano.ctx ? '当前浏览器无音频，仅显示节拍' : piano.loaded ? '' : '钢琴音色没加载成功，暂时用合成音';
     });
 
   // 以前允许过用 MIDI 设备的话，直接连上，不用每次点

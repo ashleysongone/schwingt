@@ -37,7 +37,9 @@ button:not(:disabled):active { filter: brightness(.94); }
 #app {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  height: 100vh;
   height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   position: relative;
   min-width: 0;
 }
@@ -364,6 +366,7 @@ button:not(:disabled):active { filter: brightness(.94); }
   flex: 1;
   min-height: 0;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
 
@@ -750,7 +753,17 @@ button:not(:disabled):active { filter: brightness(.94); }
 .sing-hand.t0 { color: var(--rh); }
 .sing-hand.t1 { color: var(--lh); }
 .sing-hand.t0:not(:first-child) { flex-direction: row-reverse; }
-.sing-hand.t0:not(:first-child)::after { content: ''; width: 1px; height: 22px; margin-right: 8px; background: var(--line); }
+#btn-keys {
+  height: 34px;
+  padding: 0 10px;
+  color: #515a75;
+  background: #f0f2f8;
+  font-size: 13px;
+  gap: 6px;
+}
+#btn-keys:hover { color: var(--accent-ink); background: var(--tint); }
+#btn-keys > span .icon { width: 14px; }
+#btn-keys[aria-expanded='false'] > span .icon { transform: rotate(180deg); }
 .sing-hand .who { white-space: nowrap; font-size: 12px; font-weight: 600; }
 .sing-hand .syl {
   text-align: center;
@@ -1365,7 +1378,6 @@ body.dragging #app::after {
   .piano-panel { padding-inline: 10px; }
   .sing-hand .who { display: none; }
   .sing-hand .syl { min-width: 27px; font-size: 20px; }
-  .sing-hand.t0:not(:first-child)::after { margin: 0; }
   .map-bar { column-gap: 8px; }
   #map-span button { padding-inline: 6px; }
   .chip { padding-left: 6px; font-size: 12px; }
@@ -1416,7 +1428,6 @@ body.dragging #app::after {
   .count { grid-column: 1 / -1; height: 32px; font-size: 22px; }
   .sing-hand { gap: 4px; }
   .sing-hand .syl { font-size: 18px; }
-  .sing-hand.t0:not(:first-child)::after { margin-right: 8px; }
   .sing-status, .wait-status { font-size: 11px; white-space: normal; }
   .kb { height: clamp(78px, 12vh, 100px); }
   .key .lab { font-size: 8px; }
@@ -1457,4 +1468,91 @@ body.dragging #app::after {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* 合拍图专注练习保留退出按钮、分手设置和播放控件。 */
+#app.map-focused { grid-template-rows: minmax(320px, 1fr) auto auto; }
+.map-focused > .bar { display: none; }
+.map-focused .stage { margin: 0; border-radius: 0; }
+.map-focused #map-focus { background: var(--tint); color: var(--accent-ink); }
+.map-focused #map-focus .icon { transform: rotate(45deg); }
+#app:has(#btn-record[aria-pressed='true']) #map-focus { display: none; }
+#map-focus { gap: 5px; font-size: 13px; }
+
+/* 触控设备保留浏览器的双指缩放。 */
+.touch-device button, .touch-device select, .touch-device .key { touch-action: manipulation; }
+.touch-device .stage { -webkit-user-select: none; user-select: none; }
+.touch-device .map-cell { -webkit-touch-callout: none; }
+.touch-device .map-jump select, .touch-device .select-wrap select { font-size: 16px; }
+.touch-device .select-wrap select { width: 140px; }
+/* 横屏合练四小节时，按实际可用高度压缩空白，保留简谱高低音点。 */
+@container (min-width: 700px) and (height < 775px) {
+  .touch-device #map-bars:has(.map-bar:nth-child(4)) .map-bar {
+    --lane-min: clamp(32px, calc(12.5cqh - 44px), 46px);
+    --note-step: 22px;
+    padding: 4px 0;
+  }
+  .touch-device #map-bars:has(.map-bar:nth-child(4)) .map-lane {
+    grid-template-rows: 21px var(--lanes) 21px;
+    gap: 2px;
+  }
+  .touch-device #map-bars:has(.map-bar:nth-child(4)) .map-notes { font-size: 19px; }
+}
+@media (min-width: 691px) {
+  .touch-device { --tap: 42px; }
+  .touch-device .bar-main { min-height: 69px; }
+  .touch-device .practice-bar { padding-block: 6px; }
+  .touch-device .map-jump button, .touch-device .map-jump select,
+  .touch-device .map-foot .toggle, .touch-device #btn-keys, .touch-device .select-wrap,
+  .touch-device #score-zoom, .touch-device #score-zoom .icon-btn { height: 42px; }
+  .touch-device .map-jump button, .touch-device #score-zoom .icon-btn { width: 42px; }
+  .touch-device .seg button { height: 38px; font-size: 14px; }
+  .touch-device .map-jump select { max-width: 185px; }
+  .touch-device .map-foot, .touch-device .map-tools { padding-block: 7px; }
+  .touch-device .map-foot .toggle { font-size: 14px; }
+  .touch-device .map-legend { gap: 5px 12px; }
+  .touch-device .map-count, .touch-device .map-press { font-size: 16px; }
+  .touch-device .strong .map-count, .touch-device .map-press.both { font-size: 18px; }
+  .touch-device .map-side { font-size: 14px; }
+  .touch-device .tempo .icon-btn { width: 36px; height: 36px; }
+  .touch-device #tempo { height: 38px; }
+  .touch-device #tempo::-webkit-slider-thumb { width: 19px; height: 19px; }
+  .touch-device .sing { gap: 3px 10px; }
+  .touch-device .sing-hand { gap: 4px; }
+  .touch-device .sing-hand .syl { min-width: 24px; }
+  .touch-device .library button, .touch-device #history .toggle { min-height: 42px; }
+  .touch-device .library-head .icon-btn { min-width: 42px; }
+}
+@media (min-width: 691px) and (max-width: 1200px) {
+  .touch-device .practice-bar { flex-wrap: wrap; }
+  .touch-device .map-foot .toggle { padding-inline: 10px; }
+  .touch-device .map-tools { gap: 6px; }
+  .touch-device #map-sound .icon { display: none; }
+  .touch-device #map-sound button, .touch-device #map-span button { padding-inline: 8px; }
+  .touch-device .map-jump select { padding-inline: 6px; max-width: 173px; }
+  .touch-device .hand .seg button { padding-inline: 8px; }
+  .touch-device .hand .toggle { min-width: 36px; height: 40px; }
+  .touch-device .sing-hand .who { display: none; }
+}
+@media (min-width: 691px) and (max-width: 900px) {
+  .touch-device .bar-main { grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+  .touch-device .player { grid-column: 2; grid-row: 1; gap: 8px; }
+  .touch-device .studio-actions { grid-column: 3; }
+  .touch-device #midi-label, .touch-device #btn-history:not(.pending) #history-label { display: none; }
+  .touch-device #tempo { width: 78px; }
+  .touch-device .practice-bar .toggle { padding-inline: 6px; }
+  .touch-device .map-foot, .touch-device .map-tools { padding-inline: 8px; }
+  .touch-device #map-span button { padding-inline: 5px; }
+  .touch-device .map-jump { gap: 2px; }
+  .touch-device .map-jump select { max-width: 163px; }
+  .touch-device .hand { gap: 3px; }
+  .touch-device .hand .dot { display: none; }
+  .touch-device .hand .seg button { padding-inline: 6px; }
+  .touch-device .sing { max-width: 36vw; }
+}
+@media (max-width: 690px) {
+  #btn-keys { height: 32px; font-size: 12px; padding-inline: 8px; }
+  .map-foot .toggle { padding-inline: 9px; }
+  #map-focus .icon { display: none; }
+  .touch-device .select-wrap select { width: 126px; }
 }

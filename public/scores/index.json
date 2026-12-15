@@ -4,34 +4,34 @@
     "title": "晴天",
     "composer": "周杰伦",
     "file": "qingtian.mid",
-    "note": "由 MIDI 自动转谱，左右手是分好的"
+    "note": "左右手分谱"
   },
   {
     "id": "the-truth-that-you-leave",
     "title": "The Truth That You Leave",
     "composer": "Pianoboy 高至豪",
     "file": "the-truth-that-you-leave.mid",
-    "note": "由 MIDI 自动转谱，左右手是分好的"
+    "note": "钢琴独奏，左右手分谱"
   },
   {
     "id": "fanfangxiang-de-zhong-custom",
-    "title": "反方向的钟（专属编配）",
+    "title": "反方向的钟（cc）",
     "composer": "周杰伦",
     "file": "fanfangxiang-de-zhong-custom.musicxml",
-    "note": "按我的手重新编的一版，C 调，68 小节。左手不跳：每个和弦一个手位，最宽八度，换和弦只挪一个键；右手副歌是三个音的和弦；从主歌到副歌一层层推上去；尾奏把前奏的动机倒过来弹。带力度、踏板线、和弦名和指法，可以贴歌词"
+    "note": "左手少跳，副歌练和弦"
   },
   {
     "id": "medley",
     "title": "夜间巡航 × 爱乐之城 × 诀别书（串烧）",
     "composer": "牛尾宪辅 / Justin Hurwitz / 邓垚",
     "file": "medley.musicxml",
-    "note": "按视频原声重扒，E 小调，每分钟 132 拍。第 1 小节《夜间巡航》，第 9 小节《爱乐之城》，第 17 小节《诀别书》。第 24 小节数满五拍，第 25 小节回到《夜间巡航》。共 32 小节。"
+    "note": "视频版，练转场"
   },
   {
     "id": "medley-solo",
     "title": "归航 · 钢琴独奏（夜间巡航 × 爱乐之城 × 诀别书）",
     "composer": "牛尾宪辅 / Justin Hurwitz / 邓垚",
     "file": "medley-solo.musicxml",
-    "note": "ChatGPT 编配。和视频版一样，全曲 32 小节，四段从第 1、9、17、25 小节开始。开头左手按 3＋3＋2 分组，第 18、20 小节听左手的回应。第 24 小节数满五拍，主题高八度回来。"
+    "note": "开头练 3＋3＋2"
   }
 ]

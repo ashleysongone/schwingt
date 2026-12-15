@@ -99,7 +99,7 @@ export class BeatMapView {
         block.append(side);
         const sum = cells.reduce((n, c) => n + c.duration, 0);
         block.style.flexGrow = String(sum);
-        block.style.flexBasis = 62 + cells.length * 37 + 'px';
+        block.style.flexBasis = 62 + cells.length * 34 + 'px';
         for (const cell of cells) block.append(this.column(cell, label));
         row.append(block);
       }
@@ -146,7 +146,12 @@ export class BeatMapView {
     this.current?.classList.remove('current');
     this.current = btn;
     btn.classList.add('current');
-    const rect = btn.getBoundingClientRect();
+    this.revealCurrent();
+  }
+
+  revealCurrent(): void {
+    if (!this.current) return;
+    const rect = this.current.getBoundingClientRect();
     const viewport = this.scroll.getBoundingClientRect();
     if (rect.top < viewport.top || rect.bottom > viewport.bottom) {
       this.scroll.scrollTop += rect.top - viewport.top - 10;

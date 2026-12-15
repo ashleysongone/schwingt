@@ -134,6 +134,9 @@
               <span><b>·</b> 不落新键</span>
             </div>
             <div class="group">
+              <button id="map-focus" type="button" class="toggle" data-icon="focus" aria-pressed="false" title="收起顶部工具，留出练习空间">
+                <span>专注练习</span>
+              </button>
               <button id="map-half-speed" class="toggle">半速</button>
               <button id="map-full-speed" class="toggle">原速</button>
               <button id="map-play" class="toggle on">播放</button>
@@ -150,10 +153,15 @@
 
       <section class="piano-panel" aria-label="左右手设置与当前按键">
         <div id="hands" class="hands"></div>
-        <div id="sing" class="sing"></div>
+        <div id="sing" class="sing">
+          <button id="btn-keys" type="button" class="toggle" data-icon="keys" aria-controls="keyboard" aria-expanded="false">
+            <span id="keys-label">展开琴键</span>
+            <span data-icon="down"></span>
+          </button>
+        </div>
         <div id="count" class="count" aria-label="预备拍" hidden></div>
       </section>
-      <div id="keyboard"></div>
+      <div id="keyboard" hidden></div>
     </div>
 
     <dialog id="library" class="library">
@@ -185,7 +193,7 @@
         </p>
         <textarea id="lyrics-text" rows="9" spellcheck="false" aria-label="歌词"></textarea>
         <p class="lyrics-note">
-          歌词保存在本机浏览器。要在平板上一起看，可以按 README 的说明把歌词放到 public/lyrics 文件夹。
+          歌词保存在本机浏览器。要在平板上一起看，可以按使用说明把歌词放到 public/lyrics 文件夹。
           <a id="lyrics-search" target="_blank" rel="noopener noreferrer">去搜这首歌的歌词</a>
         </p>
       </div>

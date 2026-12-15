@@ -1,6 +1,7 @@
 // 内置线条图标，离线练习时无需加载字体。
 const paths = {
   down: 'm6 9 6 6 6-6',
+  focus: 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4',
   keys: 'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8.5 13v7m7-7v7M7 4v9h3V4m4 0v9h3V4',
   history: 'M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3.5 2',
   section: 'M8 4H5q-2 0-2 2v12q0 2 2 2h3m8-16h3q2 0 2 2v12q0 2-2 2h-3M8 10v4m4-7v10m4-7v4',

@@ -1,4 +1,4 @@
-// 《反方向的钟》专属编配：按弹的人的手和喜好重新编的一版，C 调，直接写成 MusicXML。
+// 《反方向的钟（cc）》按弹奏者的手和喜好编配，C 调，直接写成 MusicXML。
 // 用法：node scripts/make-custom-fanfangxiang.mjs
 //
 // 编给谁：左手够得到八度但不想连着按很多，最怕左手换位置和大跳；右手能弹三个音的和弦，愿意为了好听多练；
@@ -203,7 +203,7 @@ const outro = [
 ];
 
 writeScore(OUT, {
-  title: '反方向的钟（专属编配）',
+  title: '反方向的钟（cc）',
   composer: '周杰伦',
   software: 'schwingt make-custom-fanfangxiang',
   tempo: 88,

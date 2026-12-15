@@ -24,8 +24,8 @@ interface Voice {
 }
 
 export class Piano {
-  readonly ctx: AudioContext;
-  private readonly out: GainNode;
+  readonly ctx?: AudioContext;
+  private readonly out?: GainNode;
   private readonly buffers = new Map<number, AudioBuffer>();
   private readonly sampled: number[] = [];
   private readonly voices = new Set<Voice>();
@@ -33,7 +33,14 @@ export class Piano {
   loaded = false;
 
   constructor() {
-    this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    // 部分浏览器没有 Web Audio，仍可看谱、选段、跟着光标数拍。
+    const Context = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Context) return;
+    try {
+      this.ctx = new Context({ latencyHint: 'interactive' });
+    } catch {
+      return;
+    }
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -44,19 +51,29 @@ export class Piano {
     this.out.connect(comp).connect(this.ctx.destination);
   }
 
+  get now(): number {
+    return this.ctx?.currentTime ?? performance.now() / 1000;
+  }
+
+  get audibleTime(): number {
+    return this.now - (this.ctx?.outputLatency || 0);
+  }
+
   /** 浏览器要求先有用户操作才能出声，每次开始播放前调用 */
   async resume(): Promise<void> {
-    if (this.ctx.state !== 'running') await this.ctx.resume();
+    if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
   }
 
   async load(baseUrl: string, onProgress?: (done: number, total: number) => void): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx) return;
     let done = 0;
     await Promise.all(
       SAMPLE_NAMES.map(async (name) => {
         try {
           const res = await fetch(`${baseUrl}${name}.mp3`);
           if (!res.ok) throw new Error(String(res.status));
-          const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+          const buf = await ctx.decodeAudioData(await res.arrayBuffer());
           this.buffers.set(sampleMidi(name), buf);
         } catch (err) {
           console.warn(`钢琴采样 ${name} 加载失败`, err);
@@ -85,6 +102,7 @@ export class Piano {
    */
   play(midi: number, when: number, dur: number, velocity = 0.7): void {
     const ctx = this.ctx;
+    if (!ctx || !this.out) return;
     const t0 = Math.max(when, ctx.currentTime);
     const off = t0 + Math.max(0.05, dur);
     const gain = ctx.createGain();
@@ -141,6 +159,7 @@ export class Piano {
    */
   click(when: number, accent: boolean, keep = false): void {
     const ctx = this.ctx;
+    if (!ctx || !this.out) return;
     const t0 = Math.max(when, ctx.currentTime);
     const osc = ctx.createOscillator();
     osc.type = 'square';
@@ -167,6 +186,7 @@ export class Piano {
   /** 拍桌练节奏。右手清脆、左手低沉。 */
   tap(when: number, left: boolean): void {
     const ctx = this.ctx;
+    if (!ctx || !this.out) return;
     let buf = this.taps.get(left);
     if (!buf) {
       buf = ctx.createBuffer(1, Math.ceil(0.16 * ctx.sampleRate), ctx.sampleRate);
@@ -195,7 +215,7 @@ export class Piano {
 
   /** 立刻收掉所有正在响和已安排的音 */
   stopAll(): void {
-    const now = this.ctx.currentTime;
+    const now = this.now;
     for (const v of this.voices) {
       try {
         v.gain.gain.cancelScheduledValues(now);
