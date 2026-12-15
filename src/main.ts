@@ -16,6 +16,7 @@ import { WaitSession, waitSteps } from './model/waitMode';
 import { clampBpm, Metronome } from './audio/metronome';
 import { BeatMapView } from './view/beatMap';
 import { ActiveKey, Keyboard } from './view/keyboard';
+import { icon, mountIcons } from './view/icons';
 import { showLabels } from './view/jianpu';
 import { ScoreView } from './view/scoreView';
 import { Practice } from './view/practice';
@@ -137,7 +138,7 @@ const infoEl = $('info');
 const handsEl = $('hands');
 const titleEl = $('song-title');
 const tempoInput = $<HTMLInputElement>('tempo');
-const tempoLabel = $('tempo-label');
+const progress = $('playing-progress');
 const iconPlay = $('icon-play');
 const iconPause = $('icon-pause');
 const btnMetro = $('btn-metro');
@@ -308,6 +309,7 @@ async function showScore(opened: OpenedScore, id: string, file: ScoreFile, fallb
   saveSettings();
 
   titleEl.textContent = parsed.title;
+  $('btn-library').title = parsed.title + ' · 打开曲库';
   document.title = `${parsed.title} · Schwingt`;
   emptyEl.hidden = true;
   buildHands();
@@ -388,6 +390,8 @@ function buildHands(): void {
     seg.append(auto, me);
     const label = h('button', 'toggle', '唱名');
     label.title = '在这只手的音符下面标出唱名';
+    label.setAttribute('aria-label', t.name + '唱名');
+    label.prepend(icon('eye'), icon('hidden'));
     label.addEventListener('click', () => void toggleLabels(t.index));
     wrap.append(h('span', 'dot'), h('span', 'hand-name', t.name), seg, label);
     handsEl.append(wrap);
@@ -410,6 +414,9 @@ function updateHands(): void {
     ui.me.classList.toggle('on', muted);
     const labels = !settings.labelsOff.includes(track);
     ui.label.classList.toggle('on', labels);
+    ui.label.setAttribute('aria-pressed', String(labels));
+    ui.auto.setAttribute('aria-pressed', String(!muted));
+    ui.me.setAttribute('aria-pressed', String(muted));
     ui.sing.hidden = !labels;
   }
 }
@@ -609,6 +616,7 @@ async function connectMidi(quiet: boolean): Promise<void> {
 
 function updateMidiDialog(): void {
   const devices = midiIn.devices;
+  midiStatus.classList.toggle('connected', midiIn.connected && devices.length > 0);
   midiStatus.textContent = !midiIn.supported
     ? '这个浏览器不支持接电钢琴。请用电脑上的 Chrome 或 Edge；iPad 上的浏览器都不行。'
     : !midiIn.connected
@@ -655,6 +663,7 @@ function updateSolo(): void {
   if (!solo.running) soloDots.querySelectorAll('i').forEach((dot) => dot.classList.remove('now'));
   btnSoloToggle.textContent = solo.running ? '停止' : '开始';
   btnSolo.classList.toggle('on', solo.running);
+  btnSolo.setAttribute('aria-pressed', String(solo.running));
   const here = scoreBeat();
   soloTip.textContent = here ? `这首曲子现在是每分钟 ${here.bpm} 拍` : '';
 }
@@ -729,15 +738,21 @@ const map = new BeatMapView((start, span, resize) => {
 
 function updateMap(): void {
   const visible = !!region && mapOn && !selecting;
+  if (!visible && scoreHost.inert) view.revealCursor();
   $('app').classList.toggle('in-map', visible);
   $('beat-map').hidden = !visible;
   scoreHost.inert = visible;
   $('view-mode').hidden = !region || !!selecting;
   $('score-zoom').hidden = visible;
-  $('btn-sheet').classList.toggle('on', !visible);
-  $('btn-map').classList.toggle('on', visible);
-  $('map-piano').classList.toggle('on', !tapSound);
-  $('map-taps').classList.toggle('on', tapSound);
+  function mark(id: string, active: boolean): void {
+    const button = $(id);
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  mark('btn-sheet', !visible);
+  mark('btn-map', visible);
+  mark('map-piano', !tapSound);
+  mark('map-taps', tapSound);
   $('map-play').textContent = player.playing ? '暂停' : player.loop ? '循环播放' : '播放';
   const taps = visible && tapSound;
   if (player.taps !== taps) {
@@ -754,7 +769,11 @@ function updateToolbar(): void {
   btnLoop.classList.toggle('on', player.loop);
   btnSelect.classList.toggle('on', !!selecting);
   btnWait.classList.toggle('on', waitOn);
-  btnMidi.classList.toggle('on', midiIn.connected && midiIn.devices.length > 0);
+  const connected = midiIn.connected && midiIn.devices.length > 0;
+  btnMidi.classList.toggle('on', connected);
+  $('midi-label').textContent = connected ? '已连接' : '电钢琴';
+  btnMidi.title = connected ? midiIn.devices.join('、') : '连接电钢琴与查看错音统计';
+  btnMidi.setAttribute('aria-label', connected ? '电钢琴已连接 · ' + btnMidi.title : '连接电钢琴');
   regionChip.hidden = !region;
   if (region) {
     const bars = region.from === region.to ? measureNumber(region.from) : `${measureNumber(region.from)}–${measureNumber(region.to)}`;
@@ -762,12 +781,17 @@ function updateToolbar(): void {
     regionText.textContent = `第 ${bars} 小节` + half;
   }
   updateMap();
+  for (const button of [btnSelect, btnLoop, btnWait, btnMetro, btnCountIn]) {
+    button.setAttribute('aria-pressed', String(button.classList.contains('on')));
+  }
 }
 
 function setTempo(percent: number): void {
   const p = Math.min(120, Math.max(30, Math.round(percent / 5) * 5));
   settings.tempo = p;
   tempoInput.value = String(p);
+  tempoInput.style.setProperty('--value', ((p - 30) / 90) * 100 + '%');
+  $('tempo-percent').textContent = p + '%';
   $('map-half-speed').classList.toggle('on', p === 50);
   $('map-full-speed').classList.toggle('on', p === 100);
   player.tempoFactor = p / 100;
@@ -832,6 +856,7 @@ function setZoom(z: number): void {
   settings.zoom = zoom;
   saveSettings();
   view.zoom = zoom;
+  $('zoom-level').textContent = Math.round(zoom * 100) + '%';
   void withBusy('正在重新排版…', () => {
     view.render();
     view.setLoop(region?.from, region?.to);
@@ -878,7 +903,13 @@ async function refreshLibrary(): Promise<LibraryItem[]> {
     const li = h('li');
     const open = h('button', 'library-open');
     open.classList.toggle('current', item.id === currentId);
-    open.append(h('strong', '', item.title), h('small', '', [item.composer, item.note].filter(Boolean).join(' · ')));
+    const cover = h('span', 'score-cover');
+    cover.dataset.score = item.id;
+    cover.setAttribute('aria-hidden', 'true');
+    cover.append(icon('note'));
+    const desc = h('span', 'score-description');
+    desc.append(h('strong', '', item.title), h('small', '', [item.composer, item.note].filter(Boolean).join(' · ')));
+    open.append(cover, desc);
     open.addEventListener('click', () => {
       libraryDialog.close();
       void openScore(item.id, item.title, item.composer);
@@ -926,6 +957,8 @@ function frame(): void {
 
   const loc = timeline.locate(beat);
   const m = score.measures[loc.measure];
+  const fraction = timeline.total ? beat / timeline.total : 0;
+  progress.style.transform = `scaleX(${fraction})`;
   const inMap = mapOn && !selecting;
   if (inMap) map.place(beat);
   else view.place(loc.measure, loc.offset, m.duration, playing && count === 0);
@@ -954,19 +987,22 @@ function frame(): void {
 
   if (playing !== lastPlaying) {
     lastPlaying = playing;
+    $('map-play').classList.toggle('playing', playing);
     iconPlay.toggleAttribute('hidden', playing);
     iconPause.toggleAttribute('hidden', !playing);
     $('map-play').textContent = playing ? '暂停' : player.loop ? '循环播放' : '播放';
   }
 
   const bpm = Math.round((timeline.bpmAt(beat) * settings.tempo) / 100);
-  const tempoText = `${settings.tempo}% · 每分钟 ${bpm} 拍`;
-  if (tempoText !== lastTempoText) tempoLabel.textContent = lastTempoText = tempoText;
+  const tempoText = `${bpm} 拍/分`;
+  if (tempoText !== lastTempoText) $('tempo-bpm').textContent = lastTempoText = tempoText;
 
-  const where = m.implicit && loc.measure === 0 ? '弱起小节' : `第 ${m.number} 小节`;
-  const context = inMap ? m.section : keyName(m.fifths, m.mode);
-  const info = [`${where} / 共 ${score.measures.length} 小节`, context, `${m.beats}/${m.beatType} 拍`].filter(Boolean).join(' · ');
-  if (info !== lastInfo) infoEl.textContent = lastInfo = info;
+  const where = m.implicit && loc.measure === 0 ? '弱起小节' : `第 ${m.number} / ${score.measures.length} 小节`;
+  const info = [m.section, where, `${m.beats}/${m.beatType} 拍`].filter(Boolean).join('  ·  ');
+  if (info !== lastInfo) {
+    infoEl.textContent = lastInfo = info;
+    infoEl.title = info + ' · ' + keyName(m.fifths, m.mode);
+  }
 }
 
 // ---------- 事件 ----------
@@ -1182,12 +1218,14 @@ function wire(): void {
 }
 
 async function init(): Promise<void> {
+  mountIcons();
   player.metronome = settings.metronome;
   solo.bpm = clampBpm(settings.soloBpm);
   solo.perBar = settings.soloBeats;
   updateSolo();
   player.countIn = settings.countIn;
   view.zoom = settings.zoom;
+  $('zoom-level').textContent = Math.round(view.zoom * 100) + '%';
   wire();
   setTempo(settings.tempo);
   updateToolbar();

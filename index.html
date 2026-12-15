@@ -3,101 +3,101 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f3efe6" />
+    <meta name="theme-color" content="#1c2033" />
     <title>Schwingt 钢琴练习</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23262019'/%3E%3Cpath d='M6 8h20v16H6z' fill='%23fffdf8'/%3E%3Cpath d='M11 8h3v9h-3zM18 8h3v9h-3z' fill='%23262019'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" href="/schwingt.svg" />
   </head>
   <body>
     <div id="app">
       <header class="bar bar-main">
-        <button id="btn-library" class="title-btn" title="曲库">
-          <span id="song-title">曲库</span>
-          <svg viewBox="0 0 24 24" class="icon small"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
-
-        <div class="group">
-          <button id="btn-start" class="icon-btn" title="回到开头（Home）">
-            <svg viewBox="0 0 24 24" class="icon fill"><path d="M6 5h2.4v14H6zM20 5v14l-10-7z" /></svg>
-          </button>
-          <button id="btn-play" class="icon-btn primary" title="播放 / 暂停（空格）">
-            <svg viewBox="0 0 24 24" class="icon fill" id="icon-play"><path d="M8 5v14l11-7z" /></svg>
-            <svg viewBox="0 0 24 24" class="icon fill" id="icon-pause" hidden><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg>
-          </button>
-          <button id="btn-prev" class="icon-btn" title="上一个音（←）">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6" /></svg>
-          </button>
-          <button id="btn-next" class="icon-btn" title="下一个音（→）">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6" /></svg>
+        <div class="song">
+          <div class="brand"><img width="34" height="34" src="/schwingt.svg" alt="" /><span>Schwingt</span></div>
+          <button id="btn-library" class="title-btn" title="打开曲库" aria-haspopup="dialog">
+            <span class="song-line"><strong id="song-title">曲库</strong><span data-icon="down"></span></span>
+            <span id="info" class="info"></span>
           </button>
         </div>
+        <div class="player">
+          <div class="group transport">
+            <button id="btn-start" class="icon-btn" title="回到开头（Home）">
+              <svg viewBox="0 0 24 24" class="icon fill"><path d="M6 5h2.4v14H6zM20 5v14l-10-7z" /></svg>
+            </button>
+            <button id="btn-prev" class="icon-btn" title="上一个音（←）">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6" /></svg>
+            </button>
+            <button id="btn-play" class="icon-btn primary" title="播放 / 暂停（空格）">
+              <svg viewBox="0 0 24 24" class="icon fill" id="icon-play"><path d="M8 5v14l11-7z" /></svg>
+              <svg viewBox="0 0 24 24" class="icon fill" id="icon-pause" hidden><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg>
+            </button>
+            <button id="btn-next" class="icon-btn" title="下一个音（→）">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </div>
 
-        <div class="group tempo">
-          <span class="group-label">速度</span>
-          <button id="btn-slower" class="icon-btn" title="慢一点">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
-          </button>
-          <input id="tempo" type="range" min="30" max="120" step="5" value="100" aria-label="速度" />
-          <button id="btn-faster" class="icon-btn" title="快一点">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12M12 6v12" /></svg>
-          </button>
-          <output id="tempo-label" for="tempo">100%</output>
+          <div class="group tempo">
+            <button id="btn-slower" class="icon-btn" title="慢一点">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
+            </button>
+            <input id="tempo" type="range" min="30" max="120" step="5" value="100" aria-label="速度" />
+            <button id="btn-faster" class="icon-btn" title="快一点">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12M12 6v12" /></svg>
+            </button>
+            <output id="tempo-label" for="tempo"><b id="tempo-percent"></b><span id="tempo-bpm"></span></output>
+          </div>
         </div>
-
-        <div class="group">
-          <button id="btn-metro" class="toggle" title="节拍器（M）">节拍器</button>
-          <button id="btn-countin" class="toggle" title="开始前先数一小节">预备拍</button>
-          <button id="btn-solo-metro" class="toggle" title="单独的节拍器：不播放曲子，只打拍子（T）">打拍子</button>
+        <div class="studio-actions">
+          <button id="btn-midi" class="toggle" title="连接电钢琴与查看错音统计" aria-label="电钢琴">
+            <span class="device-icon" data-icon="keys"></span><span id="midi-label">电钢琴</span>
+          </button>
+          <div class="group practice-tools">
+            <button id="btn-history" data-icon="history" class="toggle" title="练习记录" aria-label="练习记录" aria-haspopup="dialog"><span id="history-label">练习记录</span></button>
+            <button id="btn-record" class="toggle" title="记录电钢琴的按键和踏板（R）" aria-pressed="false" disabled>
+              <span class="record-dot" aria-hidden="true"></span><span id="record-label">开始记录</span>
+            </button>
+            <span id="record-time" hidden></span>
+          </div>
         </div>
+        <div class="progress-line" aria-hidden="true"><div id="playing-progress"></div></div>
+      </header>
 
-        <div class="group">
-          <button id="btn-select" class="toggle" title="在谱子上点两下，选出要反复练的几小节">选段</button>
+      <nav class="bar practice-bar" aria-label="练习工具">
+        <div class="group practice-group">
+          <button id="btn-select" data-icon="section" class="toggle" title="在谱子上点两下，选出要反复练的几小节">选段</button>
           <span id="region-chip" class="chip" hidden>
             <span id="region-text"></span>
             <button id="btn-region-clear" title="取消选段" aria-label="取消选段">
               <svg viewBox="0 0 24 24" class="icon small"><path d="M7 7l10 10M17 7L7 17" /></svg>
             </button>
           </span>
-          <button id="btn-loop" class="toggle" title="播完自动从头再来（L）">循环</button>
+          <button id="btn-loop" data-icon="loop" class="toggle" title="播完自动从头再来（L）">循环</button>
+          <button id="btn-wait" data-icon="hand" class="toggle" title="弹对了才往下走（W）">等我弹</button>
         </div>
-
-        <div class="group">
-          <button id="btn-wait" class="toggle" title="等待模式：光标停在要弹的音上，弹对了才往下走（W）">等我弹</button>
-          <button id="btn-midi" class="toggle" title="接电钢琴，看琴发来的信号和错音统计">电钢琴</button>
+        <div class="group rhythm-group">
+          <button id="btn-metro" data-icon="metro" class="toggle" title="节拍器（M）">节拍器</button>
+          <button id="btn-countin" data-icon="count" class="toggle" title="开始前先数一小节">预备拍</button>
+          <button id="btn-solo-metro" data-icon="pulse" class="toggle" title="单独的节拍器：不播放曲子，只打拍子（T）">打拍子</button>
         </div>
-        <div class="group practice-tools">
-          <button id="btn-record" class="toggle" title="记录电钢琴的按键和踏板（R）" aria-pressed="false" disabled>
-            <span class="record-dot" aria-hidden="true"></span><span id="record-label">开始记录</span>
-          </button>
-          <span id="record-time" hidden></span>
-          <button id="btn-history" class="toggle" aria-haspopup="dialog">练习记录</button>
+        <div class="group display-group">
+          <label class="group select-wrap">
+            <span class="notation-icon" data-icon="note"></span>
+            <select id="label-mode" aria-label="唱名方式"></select>
+          </label>
+          <button id="btn-lyrics" data-icon="lyrics" class="toggle" title="把歌词贴进来，按字对到旋律下面" hidden>歌词</button>
+          <div id="view-mode" class="seg" role="group" aria-label="选段视图" hidden>
+            <button id="btn-sheet" data-icon="book">五线谱</button>
+            <button id="btn-map" data-icon="bars">简谱合拍图</button>
+          </div>
+          <div id="score-zoom" class="group" role="group" aria-label="谱面大小">
+            <button id="btn-zoom-out" class="icon-btn" title="缩小">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
+            </button>
+            <span id="zoom-level"></span>
+            <button id="btn-zoom-in" class="icon-btn" title="放大">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12M12 6v12" /></svg>
+            </button>
+          </div>
         </div>
-      </header>
-
-      <div class="bar bar-hands">
-        <div id="hands" class="hands"></div>
-        <label class="group select-wrap">
-          <span class="group-label">唱名</span>
-          <select id="label-mode" aria-label="唱名方式"></select>
-        </label>
-        <button id="btn-lyrics" class="toggle" title="把歌词贴进来，按字对到旋律下面" hidden>歌词</button>
-        <div id="view-mode" class="seg" role="group" aria-label="选段视图" hidden>
-          <button id="btn-sheet">五线谱</button>
-          <button id="btn-map">简谱合拍图</button>
-        </div>
-        <div id="score-zoom" class="group">
-          <span class="group-label">谱面</span>
-          <button id="btn-zoom-out" class="icon-btn" title="缩小">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12" /></svg>
-          </button>
-          <button id="btn-zoom-in" class="icon-btn" title="放大">
-            <svg viewBox="0 0 24 24" class="icon"><path d="M6 12h12M12 6v12" /></svg>
-          </button>
-        </div>
-        <div id="info" class="info"></div>
-      </div>
+      </nav>
 
       <div class="stage">
         <main id="score-host"></main>
@@ -121,8 +121,8 @@
               <button data-span="all">整段</button>
             </div>
             <div class="seg" id="map-sound" role="group" aria-label="合拍图声音">
-              <button id="map-piano">钢琴</button>
-              <button id="map-taps">拍桌子</button>
+              <button id="map-piano" data-icon="keys">钢琴</button>
+              <button id="map-taps" data-icon="hand">拍桌子</button>
             </div>
           </div>
           <div id="map-scroll"><div id="map-bars"></div></div>
@@ -144,25 +144,28 @@
           <p>还没有打开谱子</p>
           <button id="btn-empty-open" class="toggle on">打开曲库</button>
         </div>
-        <div id="count" class="count" hidden></div>
         <div id="hint" class="hint" role="status" hidden></div>
         <div id="busy" class="busy" hidden><span id="busy-text"></span></div>
       </div>
 
-      <div id="sing" class="sing"></div>
+      <section class="piano-panel" aria-label="左右手设置与当前按键">
+        <div id="hands" class="hands"></div>
+        <div id="sing" class="sing"></div>
+        <div id="count" class="count" aria-label="预备拍" hidden></div>
+      </section>
       <div id="keyboard"></div>
     </div>
 
     <dialog id="library" class="library">
       <div class="library-head">
-        <h2>曲库</h2>
+        <h2 data-icon="book">曲库</h2>
         <button id="btn-library-close" class="icon-btn" aria-label="关闭">
           <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
         </button>
       </div>
       <ul id="library-list" class="library-list"></ul>
       <div class="library-foot">
-        <button id="btn-import" class="toggle on">导入谱子</button>
+        <button id="btn-import" data-icon="upload" class="toggle on">导入谱子</button>
         <span class="library-tip">支持 MusicXML（.musicxml / .xml / .mxl）和 MIDI（.mid），也可以把文件直接拖进窗口</span>
         <input id="file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi" hidden />
       </div>
@@ -170,19 +173,19 @@
 
     <dialog id="lyrics" class="library">
       <div class="library-head">
-        <h2>歌词</h2>
+        <h2 data-icon="lyrics">歌词</h2>
         <button id="btn-lyrics-close" class="icon-btn" aria-label="关闭">
           <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
         </button>
       </div>
       <div class="lyrics-body">
         <p>
-          把歌词粘贴到下面，从第一句开始，一个字对旋律的一个音。这份谱子用得上前
-          <strong id="lyrics-need"></strong> 个字，后面多出来的不用删；重复的段落会自动用同一段歌词。
+          从第一句开始粘贴歌词，一个字对一个音。当前谱子会取前
+          <strong id="lyrics-need"></strong> 个字，多出来的不用删。重复的段落会自动用同一段歌词。
         </p>
         <textarea id="lyrics-text" rows="9" spellcheck="false" aria-label="歌词"></textarea>
         <p class="lyrics-note">
-          歌词只保存在这台设备的浏览器里，不会写进谱子文件。想让别的设备也看到，把歌词存成 public/lyrics 里的文本文件（见 README）。
+          歌词保存在本机浏览器。要在平板上一起看，可以按 README 的说明把歌词放到 public/lyrics 文件夹。
           <a id="lyrics-search" target="_blank" rel="noopener noreferrer">去搜这首歌的歌词</a>
         </p>
       </div>
@@ -195,7 +198,7 @@
 
     <dialog id="midi" class="library">
       <div class="library-head">
-        <h2>电钢琴</h2>
+        <h2 data-icon="keys">电钢琴</h2>
         <button id="btn-midi-close" class="icon-btn" aria-label="关闭">
           <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
         </button>
@@ -203,13 +206,11 @@
       <div class="lyrics-body midi-body">
         <p id="midi-status"></p>
         <p class="lyrics-note">
-          用 USB 线把琴接到电脑上（FP-40 用背面标着 Mobile/PC 的 USB-C 口），在电脑的 Chrome 或 Edge 里打开这个页面，点“连接”，浏览器问是否允许使用
-          MIDI 设备时选允许。之后每次打开会自动连上。
+          用 USB 线把电钢琴接到电脑，点“连接”并允许浏览器使用 MIDI 设备。下次用同一浏览器打开会自动连接。
         </p>
         <h3>等我弹</h3>
         <p class="lyrics-note">
-          把要练的那只手选成“我来弹”，再点工具栏上的“等我弹”。光标停在你要弹的音上，键盘上描边的键就是要按的；按对了才往下走，另一只手由电脑跟着你弹。
-          和弦要几个键一起按住。没接琴时可以点屏幕上的键盘来试。
+          在键盘上方把要练的手切到“我来弹”，再点“等我弹”。按对描边的琴键后，光标和另一只手会跟着走。和弦要一起按住。没接琴时也能点屏幕键盘试弹。
         </p>
         <h3>错音</h3>
         <p id="midi-stats" class="lyrics-note"></p>
@@ -219,13 +220,13 @@
       <div class="library-foot">
         <button id="btn-midi-connect" class="toggle on">连接</button>
         <button id="btn-midi-reset" class="toggle">错音清零</button>
-        <span class="library-tip">信号一栏用来排查问题：按一个键应该出现“按下”和“松开”各一行</span>
+        <span class="library-tip">按下再松开一个键，信号里应出现两行记录。</span>
       </div>
     </dialog>
 
     <dialog id="history" class="library" aria-labelledby="history-title">
       <div class="library-head">
-        <h2 id="history-title">练习记录</h2>
+        <h2 id="history-title" data-icon="history">练习记录</h2>
         <button id="btn-history-close" class="icon-btn" aria-label="关闭">
           <svg viewBox="0 0 24 24" class="icon"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
@@ -244,7 +245,7 @@
 
     <dialog id="solo-metro" class="library solo-metro">
       <div class="library-head">
-        <h2>打拍子</h2>
+        <h2 data-icon="pulse">打拍子</h2>
         <button id="btn-solo-close" class="icon-btn" aria-label="关闭">
           <svg viewBox="0 0 24 24" class="icon"><path d="M7 7l10 10M17 7L7 17" /></svg>
         </button>
@@ -276,7 +277,7 @@
           </select>
         </label>
         <p class="lyrics-note">
-          不播放曲子，只打拍子，自己照着谱子弹的时候用。关掉这个窗口拍子不会停，再点一次“停止”才停；开始播放曲子时会自动停下。
+          关掉窗口后仍会继续打拍子。点“停止”或开始播放曲子时，拍子就会停下。
         </p>
       </div>
       <div class="library-foot">

@@ -12,6 +12,10 @@
 
 ## 现在能做什么
 
+点左上角的曲名打开曲库。曲名下面显示所在段落、小节和拍号。把鼠标移到这里可以查看调号。顶部中央控制播放和速度，右侧连接电钢琴、查看记录或开始记录。
+
+键盘上方左右两侧分别设置左手和右手。五线谱下的简谱数字、合拍图和键盘用同一套颜色，左手橙色，右手蓝色。开启预备拍时，键盘上方会先显示数拍，再显示当前音。
+
 - 导入 MusicXML 谱子（`.musicxml` / `.xml` / `.mxl`）或 MIDI（`.mid`），导入的谱子保存在浏览器本地曲库里
 - 每只手单独选“电脑弹”或“我来弹”
 - 变速（原速的 30%–120%），节拍器，预备拍
@@ -82,6 +86,7 @@ npm run dev                              启动开发服务
 npm test                                 模型层单元测试
 npm run build                            类型检查并打包到 dist/
 node scripts/e2e.mjs                     用本机 Edge 无界面跑一遍主要功能（需要先启动开发服务）
+node scripts/check-ui.mjs                用 Chrome 检查界面布局、视图切换和简谱重绘（需要先启动开发服务）
 node scripts/check-recording.mjs         用临时 Chrome、模拟琴键和浏览器私有目录测试记录与恢复（需要先启动开发服务）
 node scripts/check-score.mjs <谱子文件>   导入一份谱子，核对解析和光标定位（需要先启动开发服务）
 node scripts/make-demo.mjs               重新生成测试用的小曲子（tests/fixtures/twinkle.musicxml）

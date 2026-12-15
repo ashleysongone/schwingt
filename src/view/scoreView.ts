@@ -91,6 +91,11 @@ export class ScoreView {
     return this.loaded;
   }
 
+  /** 切回五线谱后重新检查光标是否可见。 */
+  revealCursor(): void {
+    this.lastTop = -1;
+  }
+
   /** @param autoBeam 谱子里没有符杠信息时（MIDI 转出来的谱子）让谱面库自己连符杠 */
   async load(doc: Document, autoBeam = false): Promise<void> {
     this.osmd.setOptions({ autoBeam });
@@ -239,7 +244,9 @@ export class ScoreView {
     // 已经舒服地在视野里就不动，避免逐拍步进时画面来回跳
     const comfortable = y - PAD >= visibleTop && y + height + PAD * 2 <= visibleBottom - host.clientHeight * 0.25;
     if (comfortable) return;
-    host.scrollTo({ top: Math.max(0, y - margin), behavior: 'smooth' });
+    const smooth = !first && Math.abs(y - visibleTop) <= host.clientHeight * 1.5 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    host.scrollTo({ top: Math.max(0, y - margin), behavior: smooth ? 'smooth' : 'instant' });
   }
 
   /** 标出循环段；不传参数则清除 */

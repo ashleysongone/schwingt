@@ -82,7 +82,9 @@ export class Practice {
 
   private async checkPending(): Promise<void> {
     const n = await this.store.pending();
-    this.historyBtn.textContent = n ? `练习记录 · ${n} 条待保存` : '练习记录';
+    const label = n ? `练习记录 · ${n} 条待保存` : '练习记录';
+    el('history-label').textContent = this.historyBtn.title = label;
+    this.historyBtn.setAttribute('aria-label', label);
     this.historyBtn.classList.toggle('pending', n > 0);
   }
 
@@ -222,6 +224,7 @@ export class Practice {
   private notice(text: string): void {
     const status = el('history-notice');
     status.textContent = text;
+    status.classList.toggle('saved', text === '已保存');
     status.hidden = !text;
   }
 

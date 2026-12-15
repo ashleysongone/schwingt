@@ -8,22 +8,34 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** 谱面排好之后调用：把谱面上带点的简谱数字换成“数字 + 画出来的圆点” */
 export function drawDotsInSvg(root: Element): void {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const found: { node: Text; text: string; dots: number }[] = [];
+  const found: { el: SVGTextContentElement; dots: number }[] = [];
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const { text, dots } = splitDots(node.data);
-    if (dots) found.push({ node, text, dots });
-  }
-  for (const { node, text, dots } of found) {
     const el = node.parentElement as unknown as SVGTextContentElement | null;
-    if (!el || typeof el.getExtentOfChar !== 'function') continue;
+    if (!el || !text || typeof el.getExtentOfChar !== 'function') continue;
+    if (/^[♯♭]*[1-7]$/.test(text) && el.parentElement?.classList.contains('osmd-lyrics')) {
+      el.parentElement.classList.add('number-label');
+    }
+    if (!dots) continue;
     node.data = text;
+    found.push({ el, dots });
+  }
+  // 先一次读完位置再画点，避免每个音符都让浏览器重新排版。
+  const positions = found.map(({ el, dots }) => {
     // 点对着数字（最后一个字符）的正中，升降号不算
-    const digit = el.getExtentOfChar(el.getNumberOfChars() - 1);
-    const baseline = el.getStartPositionOfChar(el.getNumberOfChars() - 1).y;
+    const index = el.getNumberOfChars() - 1;
+    if (index < 0) return;
+    const digit = el.getExtentOfChar(index);
+    const baseline = el.getStartPositionOfChar(index).y;
     const size = parseFloat(getComputedStyle(el).fontSize) || digit.height;
+    return { el, dots, x: digit.x + digit.width / 2, baseline, size };
+  });
+  for (const pos of positions) {
+    if (!pos) continue;
+    const { el, dots, x, baseline, size } = pos;
     for (let k = 0; k < Math.abs(dots); k++) {
       const dot = document.createElementNS(SVG_NS, 'circle');
-      dot.setAttribute('cx', String(digit.x + digit.width / 2));
+      dot.setAttribute('cx', String(x));
       dot.setAttribute('cy', String(dots > 0 ? baseline - size * (0.82 + 0.2 * k) : baseline + size * (0.16 + 0.2 * k)));
       dot.setAttribute('r', String(size * 0.06));
       dot.setAttribute('fill', 'currentColor');
